@@ -1,0 +1,55 @@
+[package]
+name = "milktown2"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+publish = false
+build = "build.rs"
+
+[dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.24", default-features = false }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.24", default-features = false, features = ["font-kit", "runtime_shaders"] }
+ropey = "=1.6.1"
+pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"] }
+unicode-segmentation = "=1.14.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+url = "2"
+shlex = "=2.0.1"
+image = { version = "0.25", default-features = false }
+raw-window-handle = "0.6"
+
+[dev-dependencies]
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSAttributedString", "NSGeometry", "NSRange", "NSString", "objc2-core-foundation"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSApplication", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSWindow"] }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.24", default-features = false, features = ["test-support", "font-kit", "runtime_shaders"] }
+
+[features]
+capture = ["gpui_platform/headless-renderer"]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+debug = false
+panic = "abort"
+incremental = false
+
+[profile.dev]
+debug = 0
+incremental = true
+
+
+[[test]]
+name = "interaction"
+path = "tests/interaction.rs"
+harness = false
+
+
+[[test]]
+name = "files"
+path = "tests/files.rs"
+harness = false

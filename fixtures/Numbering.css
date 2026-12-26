@@ -1,0 +1,20 @@
+/* Copy to the Themes directory to try independent numbering in all three views. */
+#write { counter-reset: part; }
+#write h1 { counter-reset: section; }
+#write h1::before { counter-increment: part; content: counter(part, upper-roman) ". "; }
+#write h2::before {
+    counter-increment: section;
+    content: counter(part) "." counter(section) " ";
+}
+
+.md-toc-content { counter-reset: entry; }
+.md-toc-item::before { counter-increment: entry; content: counter(entry, decimal-leading-zero) " "; }
+
+#outline-content { counter-reset: chapter; }
+.outline-h1 { counter-increment: chapter; counter-reset: item; }
+.outline-h1 > .outline-item > .outline-label::before { content: counter(chapter, upper-alpha) ". "; }
+.outline-h2 > .outline-item > .outline-label::before {
+    counter-increment: item;
+    content: counter(chapter, upper-alpha) "." counter(item) " ";
+}
+

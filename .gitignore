@@ -1,0 +1,8 @@
+/target/
+/dist/
+/assets/vendor/
+/.DS_Store
+**/.DS_Store
+*.xcuserstate
+__pycache__/
+*.pyc
