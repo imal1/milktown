@@ -1,4 +1,4 @@
-use milktown2::{document::*, markdown::*, table::*};
+use milktown::{document::*, markdown::*, table::*};
 #[test]
 fn roundtrip_keeps_unrelated_bytes() {
     let original = "\u{feff}---\r\ntitle: 茶\r\n---\r\n\r\n***Bold***  \r\n\r\n中文 🦀\r\n";
@@ -153,7 +153,7 @@ fn reference_link_tracks_another_paragraph() {
 }
 #[test]
 fn export_respects_extensions_and_code() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let mut p = Prefs::default();
     let s = "# Title\n\n[toc]\n\n水 H~2~O、x^2^、==高亮==、:sparkles:。`x^2^。`\n\nhttps://example.org/a(b).\n\n[https://a.co](https://b.co)\n\nText [^note]\n\n[^note]: footnote";
     let html = export::body(s, &p, None, false);
@@ -183,7 +183,7 @@ fn export_respects_extensions_and_code() {
 }
 #[test]
 fn untrusted_html_and_link_targets_are_not_executable() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let html = export::body(
         "[x](javascript:evil)\n\n<script>boom</script>\n\n<img src='x' onerror='danger'>",
         &Prefs::default(),
@@ -279,15 +279,15 @@ fn full_width_markup_preserves_source_and_positions() {
     assert!(d.index.outline().is_empty());
     d.strict_markdown(false);
     assert_eq!(d.disk_text(), input);
-    let mut p = milktown2::settings::Prefs::default();
-    let html = milktown2::export::body(input, &p, None, false);
+    let mut p = milktown::settings::Prefs::default();
+    let html = milktown::export::body(input, &p, None, false);
     assert!(
         html.contains("href=\"https://example.com\"")
             && html.contains("checkbox")
             && html.contains("<blockquote>")
     );
     p.set("strict", true);
-    let html = milktown2::export::body(input, &p, None, false);
+    let html = milktown::export::body(input, &p, None, false);
     assert!(html.contains("【小镇】") && !html.contains("checkbox"));
 }
 #[test]
@@ -313,7 +313,7 @@ fn smart_rendering_never_rewrites_markdown() {
     let s = "\"Hello\" -- don't... `'--'`";
     let doc = Document::new(s);
     let row = &doc.index.lines[0];
-    let mut p = milktown2::settings::Prefs::default();
+    let mut p = milktown::settings::Prefs::default();
     p.set("smartQuotes", true);
     p.set("smartDash", true);
     assert_eq!(
@@ -323,7 +323,7 @@ fn smart_rendering_never_rewrites_markdown() {
     p.set("smartMode", "Render");
     let view = project(row, None, 0..s.len(), p.features());
     assert_eq!(view.text, "“Hello” – don’t… '--'");
-    let html = milktown2::export::body(s, &p, None, false);
+    let html = milktown::export::body(s, &p, None, false);
     assert!(
         html.contains("“Hello” – don’t…") && html.contains("<code>'--'</code>"),
         "{html}"
@@ -416,7 +416,7 @@ fn anchors_html_links_and_email() {
     let view = project(last, None, 0..last.raw.len(), Features::default());
     assert_eq!(view.text, "second and user+foo@site.example");
     assert_eq!(last.marks.iter().filter(|m| m.flags & LINK != 0).count(), 2);
-    let raw = milktown2::export::body(content, &Default::default(), None, false);
+    let raw = milktown::export::body(content, &Default::default(), None, false);
     assert!(
         raw.contains("<a href=\"#one-1\" title=\"this\">second</a>"),
         "{raw}"
@@ -428,7 +428,7 @@ fn anchors_html_links_and_email() {
 
 #[test]
 fn numbered_equations_use_document_order_and_forward_refs() {
-    use milktown2::{export, markdown::math::Equations, settings::Prefs};
+    use milktown::{export, markdown::math::Equations, settings::Prefs};
     let raw = include_str!("../fixtures/math.md");
     let index = Index::new(raw);
     let n = index.line_at(raw.find("$$").unwrap());
@@ -457,7 +457,7 @@ fn numbered_equations_use_document_order_and_forward_refs() {
 }
 #[test]
 fn legacy_math_and_currency() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     for (s, normal, legacy) in [
         ("a $ E = 2 $ b", false, true),
         ("x $y$9", false, true),
@@ -535,7 +535,7 @@ fn alert_continuations_and_unknown_markers_are_lossless() {
     }
     d.undo(false);
     assert_eq!(d.source(), raw);
-    let html = milktown2::export::body(raw, &Default::default(), None, false);
+    let html = milktown::export::body(raw, &Default::default(), None, false);
     assert!(
         html.contains("markdown-alert-warning")
             && html.contains(">Warning</p>")
@@ -783,7 +783,7 @@ fn unfinished_unicode_markdown_never_creates_invalid_offsets() {
             .collect();
         let mut doc = Document::new(&s);
         let strict = round % 3 == 0;
-        let mut prefs = milktown2::settings::Prefs::default();
+        let mut prefs = milktown::settings::Prefs::default();
         prefs.set("strict", strict);
         prefs.set("remap", round % 5 != 1);
         prefs.set("latexDelimiters", round % 3 != 1);
@@ -1349,7 +1349,7 @@ fn word_counter_cache_handles_changed_markdown_structure() {
 
 #[test]
 fn case_mappings_preserve_source_boundaries() {
-    use milktown2::markdown::{LetterCase, Projection};
+    use milktown::markdown::{LetterCase, Projection};
     for (original, case, visible) in [
         ("haß 雨季ı 🌱 ﬃ", LetterCase::Upper, "HASS 雨季I 🌱 FFI"),
         (
@@ -1416,7 +1416,7 @@ fn quoted_and_indented_yaml_separators_are_not_document_boundaries() {
 
 #[test]
 fn bilingual_shortcut_help_matches_every_bound_menu_command() {
-    use milktown2::{help, menus, settings::Prefs};
+    use milktown::{help, menus, settings::Prefs};
     for locale in ["简体中文", "English"] {
         let mut p = Prefs::default();
         p.set("locale", locale);
@@ -1441,7 +1441,7 @@ fn bilingual_shortcut_help_matches_every_bound_menu_command() {
 
 #[test]
 fn export_toc_only_standalone_and_css_can_hide_levels() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let p = Prefs::default();
     let s = "# Note\n\n[ToC]\n\n###### Hidden\n\n\\[toc]\n\n`[toc]`\n\n**[toc]**\n\n[[toc]](https://example.org/)\n\n# Note";
     let html = export::body(s, &p, None, false);
@@ -1461,7 +1461,7 @@ fn export_toc_only_standalone_and_css_can_hide_levels() {
 
 #[test]
 fn toc_links_and_export_use_the_visible_heading_name() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let mut p = Prefs::default();
     let s = "[TOC]\n\n# H :grin: ==Mark== ##\n\nH :grin: ==Mark==\n---\n";
     let doc = Document::new(s);
@@ -1480,7 +1480,7 @@ fn toc_links_and_export_use_the_visible_heading_name() {
 
 #[test]
 fn compact_atx_is_a_loose_mode_only_heading() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let s = "###Heading\r\n\r\n＃＃山海\r\n\r\n#######not-a-heading\r\n\r\n```text\r\n#literal\r\n```\r\n";
     let mut d = Document::new(s);
     assert_eq!(
@@ -1513,7 +1513,7 @@ fn compact_atx_is_a_loose_mode_only_heading() {
 
 #[test]
 fn strict_and_tolerant_list_depths_preserve_bytes_and_export_structure() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let raw = "10. north\r\n  1. inner\r\n  1. lower\r\n1. south";
     for strict in [false, true] {
         let mut d = Document::new(raw);
@@ -1589,7 +1589,7 @@ fn soft_break_in_lists_carries_indent_and_resumes_parent_sequence() {
 
 #[test]
 fn export_profile_names_order_and_identifiers_survive_language_changes() {
-    use milktown2::{export::profiles::*, settings::Prefs};
+    use milktown::{export::profiles::*, settings::Prefs};
     let mut p = Prefs::default();
     let initial = list(&p);
     for entry in initial.iter().take(4) {
@@ -1620,7 +1620,7 @@ fn export_profile_names_order_and_identifiers_survive_language_changes() {
 }
 #[test]
 fn export_destinations_and_extension_guards() {
-    use milktown2::{export::profiles::*, settings::Prefs};
+    use milktown::{export::profiles::*, settings::Prefs};
     use std::path::Path;
     let mut p = Prefs::default();
     let current = Path::new("/tmp/documents/notes.md");
@@ -1673,7 +1673,7 @@ fn tab_expansion_preserves_token_flags_and_source_offsets() {
 }
 #[test]
 fn soft_breaks_have_independent_editor_and_export_preferences() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let mut p = Prefs::default();
     for edit in [false, true] {
         p.set("preserve", edit);
@@ -1745,7 +1745,7 @@ fn ordered_item_repeated_one_continues_physical_numbering_in_display() {
 
 #[test]
 fn unicode_markdown_mapping_can_be_disabled_independent_of_loose_headings() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let input = "＃ 标题\n\n##Compact\n\n【文档】（link.md） / [with space](a b.md)";
     let mut doc = Document::new(input);
     assert!(matches!(doc.index.lines[0].kind, Kind::Heading(1)));
@@ -1780,7 +1780,7 @@ fn unicode_markdown_mapping_can_be_disabled_independent_of_loose_headings() {
 
 #[test]
 fn latex_delimiters_are_opt_in_and_keep_original_ranges() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let input = "前 **粗** \\( a_1^2 -- \\text{三} \\)0 末\r\n\r\n\\[\r\nx \\ne 0\r\n\\]\r\n\r\n\\[y^3\\]\r\n";
     let mut p = Prefs::default();
     let mut d = Document::new(input);
@@ -1826,7 +1826,7 @@ fn latex_delimiters_are_opt_in_and_keep_original_ranges() {
 
 #[test]
 fn latex_ranges_respect_literals_distinct_closers_and_real_dollars() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let mut p = Prefs::default();
     p.set("latexDelimiters", true);
     let sample = r#"`\(skip\)` \\(ignore\\) [link](a\(v\)) <!-- \(c\) --> \( \$5 \)\(x\)
@@ -1873,7 +1873,7 @@ y
 
 #[test]
 fn syntax_switches_preserve_explicit_links_code_and_plain_quotes() {
-    use milktown2::{export, settings::Prefs};
+    use milktown::{export, settings::Prefs};
     let mut p = Prefs::default();
     let src = "> [!NOTE]\n> Content\n\nwww.page.test w@page.dev [link](https://page.dev)\n\n```math\nx\n```\n\n$$a$$";
     let mut d = Document::new(src);
@@ -1919,7 +1919,7 @@ fn soft_list_continuation_respects_selected_indent_style() {
 
 #[test]
 fn pandoc_extension_input_respects_blocks_and_raw_type() {
-    use milktown2::{export::profiles::Profile, settings::Prefs};
+    use milktown::{export::profiles::Profile, settings::Prefs};
     let mut p = Prefs::default();
     for key in ["math", "codeMath", "latexDelimiters", "highlight"] {
         p.set(key, true)
@@ -1983,7 +1983,7 @@ a^2+b^2=c^2
 }
 #[test]
 fn markdown_profile_options_assemble_without_leaking_into_other_exports() {
-    use milktown2::{export::profiles, settings::Prefs};
+    use milktown::{export::profiles, settings::Prefs};
     let mut p = Prefs::default();
     for (key, value) in [
         ("markdownRefs", "true"),

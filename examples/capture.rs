@@ -1,6 +1,6 @@
 //! Deterministic, offscreen Metal rendering. Does not capture the user's display.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use milktown2::{
+use milktown::{
     editor::{Editor, Runtime, Start},
     mac, menus,
     settings::Prefs,
@@ -77,7 +77,7 @@ fn main() -> anyhow::Result<()> {
     } else if let Some(id) = file.strip_prefix("help:") {
         let mut p = Prefs::default();
         p.system_zh = !id.ends_with("-en");
-        Start::Guide(milktown2::help::article(id.trim_end_matches("-en"), &p))
+        Start::Guide(milktown::help::article(id.trim_end_matches("-en"), &p))
     } else {
         Start::Path(PathBuf::from(&file))
     };

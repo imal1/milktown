@@ -1,7 +1,7 @@
 //! Additional stress workloads for continuous paragraphs, tables and code.
 //! Use a temporary MILKTOWN_HOME so the synthetic documents stay isolated.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use milktown2::{
+use milktown::{
     document::Document,
     editor::{Editor, Runtime, Start},
     mac, menus,
@@ -117,7 +117,7 @@ fn main() -> anyhow::Result<()> {
                                     r.projection
                                         .spans
                                         .iter()
-                                        .any(|s| s.flags >= milktown2::markdown::TOKEN)
+                                        .any(|s| s.flags >= milktown::markdown::TOKEN)
                                 })
                         })
                         .unwrap();

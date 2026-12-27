@@ -276,7 +276,7 @@ static id systemAction(NSString *op,NSDictionary *a,NSWindow *w){
         if(a[@"generation"] && [a[@"generation"] integerValue]!=p.changeCount)return nil;
         [p clearContents];
         [p setString:text(a[@"text"]) forType:NSPasteboardTypeString];
-        if(a[@"markdown"]!=NSNull.null)[p setString:text(a[@"markdown"]?:a[@"text"]) forType:@"io.milktown2.markdown"];
+        if(a[@"markdown"]!=NSNull.null)[p setString:text(a[@"markdown"]?:a[@"text"]) forType:@"io.milktown.markdown"];
         if([text(a[@"html"]) length])[p setString:a[@"html"] forType:NSPasteboardTypeHTML];
         return @(p.changeCount);
     }
@@ -307,7 +307,7 @@ static id systemAction(NSString *op,NSDictionary *a,NSWindow *w){
         NSPasteboard *p=activePasteboard();
         NSURL *u=[NSURL URLFromPasteboard:p];
         NSArray *urls=[p readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}];
-        NSString *source=[p stringForType:@"io.milktown2.markdown"];
+        NSString *source=[p stringForType:@"io.milktown.markdown"];
         NSString *plain=[p stringForType:NSPasteboardTypeString],*html=[p stringForType:NSPasteboardTypeHTML];
         if(!html.length && !source && [p availableTypeFromArray:@[NSPasteboardTypeRTF]]){
             NSData *data=[p dataForType:NSPasteboardTypeRTF];

@@ -20,7 +20,7 @@ pub(super) async fn cancel(
         if setup {
             return mac::start(Some(w), "page-setup", json!({}));
         }
-        let args = milktown2::export::make_request(
+        let args = milktown::export::make_request(
             &ed.doc.source(),
             &ed.prefs,
             &ed.theme,

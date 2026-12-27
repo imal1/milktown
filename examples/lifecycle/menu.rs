@@ -125,7 +125,7 @@ pub fn probe(cx: &mut App, dir: &std::path::Path) -> anyhow::Result<()> {
 }
 
 fn verify_export_menu(cx: &App, app: &NSApplication, prefs: &Prefs) -> anyhow::Result<()> {
-    use milktown2::export::profiles;
+    use milktown::export::profiles;
     let mut edited = prefs.clone();
     let names = |p: &Prefs| -> anyhow::Result<Vec<String>> {
         menus::install(cx, p, &[], &[]);
@@ -241,7 +241,7 @@ fn verify_reuse(
     prefs: &Prefs,
     dir: &std::path::Path,
 ) -> anyhow::Result<()> {
-    use milktown2::storage;
+    use milktown::storage;
     let bar = app.mainMenu().unwrap();
     let group = |en: &str, zh: &str| item(&bar, prefs.tr(en, zh)).unwrap().submenu().unwrap();
     let files = group("File", "文件");
@@ -369,7 +369,7 @@ pub fn verify_user_shortcuts(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> a
             "AppKit did not set {command}"
         );
     }
-    let help = milktown2::help::article("shortcuts", &prefs);
+    let help = milktown::help::article("shortcuts", &prefs);
     ensure!(
         help.contains("Heading 2　`` ⌥⌘J ``")
             && help.contains("Superscript　`` ⌥⌘Y ``")
@@ -406,7 +406,7 @@ pub fn verify_user_shortcuts(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> a
     );
     prefs.set("locale", "简体中文");
     app.update(|cx| menus::install(cx, &prefs, &[], &[]));
-    let zh = milktown2::help::article("shortcuts", &prefs);
+    let zh = milktown::help::article("shortcuts", &prefs);
     ensure!(
         zh.contains("二级标题　`` ⌘2 ``") && !zh.contains("⌥⌘J"),
         "customizations for English leaked into Chinese"

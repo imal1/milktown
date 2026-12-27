@@ -1,5 +1,5 @@
 use super::Harness;
-use milktown2::{
+use milktown::{
     document::Document,
     layout::{Modes, Typesetter},
     markdown::{Features, project},

@@ -10,7 +10,7 @@ project=Path(__file__).resolve().parents[1]
 folder=Path(os.getenv("BB_THREAD_STORAGE",project/"target"/"checks"))
 folder.mkdir(exist_ok=True,parents=True)
 bin=project/"target"/"aarch64-apple-darwin"/"debug"/"examples"/"lifecycle"
-resources=project/"dist"/"Milktown 2.app"/"Contents"/"Resources"
+resources=project/"dist"/"Milktown.app"/"Contents"/"Resources"
 if (resources/"offscreen.js").read_bytes() != (project/"assets/offscreen.js").read_bytes():
     raise SystemExit("Run scripts/build.sh to update the packaged offscreen renderer before testing print sheets.")
 with tempfile.TemporaryDirectory(prefix="milktown-gpui-") as tmp:

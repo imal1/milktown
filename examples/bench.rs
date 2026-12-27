@@ -1,7 +1,7 @@
 //! A deterministic workload in a real GPUI window backed by an offscreen Metal surface.
 //! Window setup and any disk I/O are outside the keystroke samples.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use milktown2::{
+use milktown::{
     document::Document,
     editor::{Editor, Runtime, Start},
     mac, menus,

@@ -194,14 +194,14 @@ def package(report, build):
                 target.write_text((out / path).read_text().replace(str(out) + "/", ""))
             else:
                 target.write_bytes((out / path).read_bytes())
-        cleaned = dict(build, bundle="Milktown 2.app")
+        cleaned = dict(build, bundle="Milktown.app")
         (folder / "verified.json").write_text(json.dumps(cleaned, indent=2, ensure_ascii=False))
         (folder / "验收报告.md").write_text(report)
         for name in ["功能对照", "菜单与快捷键","菜单核对"]:
             filename = f"{name}.md"
             (folder / filename).write_bytes((ROOT / "docs" / filename).read_bytes())
-        write_archive(dist / "Milktown-2-checks.zip", [p for p in folder.rglob("*") if p.is_file()],
-                      folder, Path("Milktown-2-checks"))
+        write_archive(dist / "Milktown-checks.zip", [p for p in folder.rglob("*") if p.is_file()],
+                      folder, Path("Milktown-checks"))
 
 
 def main():

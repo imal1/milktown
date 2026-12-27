@@ -280,8 +280,8 @@ impl Pane<'_> {
             b,
             133.,
             tr(
-                "Quit Milktown 2 when last window is closed",
-                "关闭最后一个窗口时退出 Milktown 2",
+                "Quit Milktown when last window is closed",
+                "关闭最后一个窗口时退出 Milktown",
             ),
             "quitLast",
         );

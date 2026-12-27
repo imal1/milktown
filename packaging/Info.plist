@@ -2,15 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>io.milktown2.editor</string>
+    <key>CFBundleIdentifier</key><string>io.milktown.editor</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
-    <key>CFBundleDisplayName</key><string>Milktown 2</string>
-    <key>CFBundleName</key><string>Milktown 2</string>
-    <key>CFBundleExecutable</key><string>milktown2</string>
+    <key>CFBundleDisplayName</key><string>Milktown</string>
+    <key>CFBundleName</key><string>Milktown</string>
+    <key>CFBundleExecutable</key><string>milktown</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>1</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>2.0.1</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleIconFile</key><string>Milktown.icns</string>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
@@ -20,17 +20,17 @@
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSDisableAutomaticTermination</key><true/>
-    <key>NSHumanReadableCopyright</key><string>Milktown 2</string>
+    <key>NSHumanReadableCopyright</key><string>Milktown</string>
     <key>NSServices</key>
     <array>
         <dict>
             <key>NSMenuItem</key>
             <dict>
-                <key>default</key><string>New Document in Milktown 2</string>
-                <key>zh-Hans</key><string>在 Milktown 2 中新建文档</string>
+                <key>default</key><string>New Document in Milktown</string>
+                <key>zh-Hans</key><string>在 Milktown 中新建文档</string>
             </dict>
             <key>NSMessage</key><string>newMarkdownDocument</string>
-            <key>NSPortName</key><string>Milktown 2</string>
+            <key>NSPortName</key><string>Milktown</string>
             <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
         </dict>
     </array>

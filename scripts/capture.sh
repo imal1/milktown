@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-7}"
 export CARGO_TARGET_DIR="$PWD/target"
-export MILKTOWN_RESOURCES="$PWD/dist/Milktown 2.app/Contents/Resources"
+export MILKTOWN_RESOURCES="$PWD/dist/Milktown.app/Contents/Resources"
 export MILKTOWN_TEST_CLIPBOARD=isolated
 if [[ ! -d "$MILKTOWN_RESOURCES" ]]; then
     bash scripts/build.sh

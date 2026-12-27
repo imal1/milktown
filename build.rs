@@ -4,7 +4,7 @@ fn main() {
     assert_eq!(
         env::var("TARGET").unwrap(),
         "aarch64-apple-darwin",
-        "Milktown 2 requires Apple Silicon"
+        "Milktown requires Apple Silicon"
     );
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=native");

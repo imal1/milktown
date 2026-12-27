@@ -97,7 +97,7 @@ static NSData *paginatePDF(NSArray<NSData*> *parts,NSDictionary *a,NSDictionary 
     CGDataConsumerRef consumer=CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)paged);
     NSDictionary *fields=a[@"metadata"];
     NSMutableDictionary *meta=[@{(__bridge NSString*)kCGPDFContextTitle:text(a[@"title"]),
-        (__bridge NSString*)kCGPDFContextCreator:text(fields[@"creator"]).length?fields[@"creator"]:@"Milktown 2"} mutableCopy];
+        (__bridge NSString*)kCGPDFContextCreator:text(fields[@"creator"]).length?fields[@"creator"]:@"Milktown"} mutableCopy];
     if(text(fields[@"author"]).length)meta[(__bridge NSString*)kCGPDFContextAuthor]=fields[@"author"];
     if(text(fields[@"subject"]).length)meta[(__bridge NSString*)kCGPDFContextSubject]=fields[@"subject"];
     if([fields[@"keywords"] isKindOfClass:NSArray.class])meta[(__bridge NSString*)kCGPDFContextKeywords]=fields[@"keywords"];
@@ -372,7 +372,7 @@ static void submitExtra(NSNumber *token,NSString *op,NSDictionary *a,NSWindow *w
     if([op isEqual:@"highlight"]){
         static dispatch_queue_t lexer;
         static dispatch_once_t once;
-        dispatch_once(&once,^{lexer=dispatch_queue_create("app.milktown2.syntax",DISPATCH_QUEUE_SERIAL);});
+        dispatch_once(&once,^{lexer=dispatch_queue_create("app.milktown.syntax",DISPATCH_QUEUE_SERIAL);});
         dispatch_async(lexer,^{
             @autoreleasepool {
                 NSString *colors=@"";

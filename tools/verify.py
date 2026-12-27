@@ -11,8 +11,8 @@ import sys
 from identity import product_digest
 
 root=pathlib.Path(__file__).resolve().parents[1]
-bundle=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else root / 'dist' / 'Milktown 2.app').absolute()
-exe=bundle/'Contents/MacOS/milktown2'
+bundle=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else root / 'dist' / 'Milktown.app').absolute()
+exe=bundle/'Contents/MacOS/milktown'
 limit=10_000_000
 
 def capture(*args):
@@ -79,6 +79,9 @@ def from_assets():
     return True
 checks={
     'bundleSize':size<limit,
+    'identity':(bundle.name=='Milktown.app' and plist.get('CFBundleIdentifier')=='io.milktown.editor'
+                and plist.get('CFBundleName')==plist.get('CFBundleDisplayName')=='Milktown'
+                and plist['NSServices'][0]['NSPortName']=='Milktown'),
     'sourceMatch':plist.get('MTSourceDigest')==product_digest(),
     'arm64':arch=='arm64',
     'deployment':min_os in ('12.0','12.0.0') and plist['LSMinimumSystemVersion']=='12.0',
@@ -97,17 +100,18 @@ checks={
     'fonts':len(list((bundle/'Contents/Resources/vendor/type').glob('*.woff2')))==16,
     'signature':True,
 }
-report={'passed':all(checks.values()),'checks':checks,'bytes':size,'limit':limit,'bundle':str(bundle),
+report={'passed':all(checks.values()),'checks':checks,'bytes':size,'limit':limit,'bundle':bundle.name,
         'allocatedBytes':sum(p.stat().st_blocks*512 for p in files),'executableBytes':exe.stat().st_size,
         'sha256':hashlib.sha256(exe.read_bytes()).hexdigest(),'files':len(files),'arch':arch,'minos':min_os,
         'sourceDigest':plist.get('MTSourceDigest'),
         'components':components(bundle),'product':product,'withTools':broad,
         'toolchain':capture('rustc','--version'), 'libraries':libraries,'resourceSHA256':resources,
         'buildId':re.search(r'\buuid ([A-F0-9a-f-]+)',capture('otool','-l',str(exe))).group(1)}
+usage=subprocess.check_output(['du','-a','-k',bundle.name],cwd=bundle.parent,text=True)
 for location in {bundle.parent, pathlib.Path(os.environ.get('BB_THREAD_STORAGE',bundle.parent))}:
     location.mkdir(parents=True,exist_ok=True)
     (location/'verified.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
-    (location/'bundle.du').write_text(capture('du','-a','-k',str(bundle))+'\n')
+    (location/'bundle.du').write_text(usage)
 print(f"{size:,} bytes    Rust {product['sloc']['percent']}% SLOC / {product['bytes']['percent']}% bytes    {arch} macOS {min_os}")
 if not all(checks.values()):
     sys.exit("Release gate failed: "+', '.join(k for k,v in checks.items() if not v))

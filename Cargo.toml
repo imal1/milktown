@@ -1,6 +1,6 @@
 [package]
-name = "milktown2"
-version = "0.1.0"
+name = "milktown"
+version = "2.0.1"
 edition = "2024"
 rust-version = "1.101"
 publish = false

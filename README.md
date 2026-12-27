@@ -1,13 +1,15 @@
-# Milktown 2
+# Milktown
 
 面向 Apple Silicon Mac 的原生 Markdown 编辑器。以 Typora 1.14.18（7793）的 macOS 操作为参考，独立编写界面、编辑内核、图标和示例。当前覆盖范围与仍需实机确认的差异见[功能对照](docs/功能对照.md)、[验收报告](docs/验收报告.md)与[人工复核清单](docs/人工复核清单.md)；原 Tauri v1 版本保留在 `v1` 分支，交接记录、词汇表、架构决策与升级指南见[v1 交接与经验](docs/v1-交接与经验.md)、[领域词汇表](docs/领域词汇表.md)、[架构决策记录](docs/架构决策记录.md)及[迁移升级说明](docs/迁移升级说明.md)。
 
 ## 打开应用
 
-构建产物位于 `dist/Milktown 2.app`，签名应用压缩包为 `dist/Milktown-2-arm64.zip`，独立源码包为 `dist/Milktown-2-source.zip`。在项目根目录可直接打开测试文稿。
+从 [GitHub Releases](https://github.com/imal1/milktown/releases/latest) 下载 `Milktown-arm64.zip`，解压后将 `Milktown.app` 拖到「应用程序」。从 v1 或 v2.0.0 升级时请先保存需要的草稿。新版从独立的数据目录启动，不导入旧设置、会话或恢复副本。已保存的 Markdown 文稿可直接打开。详见[迁移升级说明](docs/迁移升级说明.md)。
+
+构建产物位于 `dist/Milktown.app`，签名应用压缩包为 `dist/Milktown-arm64.zip`，独立源码包为 `dist/Milktown-source.zip`。在项目根目录可直接打开测试文稿。
 
 ```sh
-open -a "$PWD/dist/Milktown 2.app" "$PWD/fixtures/writing.md"
+open -a "$PWD/dist/Milktown.app" "$PWD/fixtures/writing.md"
 ```
 
 在「帮助」菜单中打开使用指南、Markdown 语法或快捷键速查。`⌘ /` 切换源码，`⇧ ⌘ L` 切换侧边栏，`⌃ ⌘ 1` 打开大纲，`⌃ ⌘ 2` 打开文档列表，`⌃ ⌘ 3` 打开文档树。按左右键折叠、展开或进入子目录，按上下键选择，回车打开，输入文件名筛选。按 Esc 回到正文。`⇧ ⌘ O` 快速打开，`⇧ ⌘ F` 在文件夹中查找。文件名下列出命中行，可展开其余行。点按高亮词会跳转到对应位置。`⌘ ,` 打开七组偏好设置。`fixtures/special.md` 演示公式和四类图表，`fixtures/math.md` 用于检查编号和交叉引用。在 Markdown 偏好设置中启用 Physics 后打开 `fixtures/physics.md`，可检查微分、算符和自定义宏。
@@ -49,12 +51,12 @@ python3 tools/acceptance.py
 
 `compare.sh --download` 仅在做视觉对照时下载 Typora 官方帮助截图、六套主题图库样张和四张旧版表格样张，并核对 SHA-256。原图缓存到检查目录下的 `reference`，相同版本复测可断网运行。已有原图时可依次传入偏好设置、浮动工具栏、大纲、代码块、字数弹窗、文件树、最近位置菜单、快速打开、全局搜索、历史版本、1.14 右键段落菜单、目录、查找栏、PDF 导出面板、Markdown、图像、编辑器、公式、通用和外观偏好页、1.13 语法偏好与重新载入提示、1.12 窄窗正文、Markdown 导出面板的 PNG 路径。快速打开图片同时用来检查左侧文档列表。完整核对二十三张帮助图片时还需备好 `reference/themes` 下的 `github-recent.webp`、`gothic-recent.webp`、`newsprint-recent.webp`、`night-recent.webp`、`pixyll-recent.webp`、`whitey-recent.webp`，以及 `reference/tables` 下的 `Gothic.png`、`Newsprint.png`、`Night.png`、`Pixyll.png`。测量结果位于 `comparison`。样本覆写前请先保存需要的历史结果。详见[验收报告](docs/验收报告.md)。
 
-签名前会在应用包中记录产品源码及构建输入的摘要。`scripts/bench.sh` 在独立目录运行固定文稿和八组压力测试。完成测试、离屏绘制、局部对照和性能测试后，`tools/acceptance.py` 会检查主程序散列及各项报告的构建标识，生成 `dist/验收报告.md` 和 `dist/Milktown-2-checks.zip`。后者包含生成的画面、布局、导出样本及检查明细，不含 Typora 原图。加 `--record` 可同步更新源码文档中的测量结果。
+签名前会在应用包中记录产品源码及构建输入的摘要。`scripts/bench.sh` 在独立目录运行固定文稿和八组压力测试。完成测试、离屏绘制、局部对照和性能测试后，`tools/acceptance.py` 会检查主程序散列及各项报告的构建标识，生成 `dist/验收报告.md` 和 `dist/Milktown-checks.zip`。后者包含生成的画面、布局、导出样本及检查明细，不含 Typora 原图。加 `--record` 可同步更新源码文档中的测量结果。
 
 ## 数据与扩展
 
 - 可设置启动时打开指定文件夹，或恢复上次退出前的窗口和标签。macOS 系统偏好允许重新打开窗口时也会恢复。启用最近记录后，窗口恢复数据保存在 `Session.json`，只记路径、窗口布局、光标、选区和显示模式。清除最近文件会清空已记录的会话。
-- 配置和最近文件分别保存在 `~/Library/Application Support/Milktown 2/Preferences.json` 和 `Recent.json`。异常退出时的恢复副本位于同目录的 `Recovery`。这些副本可能包含未保存的正文。使用独立的 `MILKTOWN_HOME` 环境变量可以隔离测试数据。
+- 配置和最近文件分别保存在 `~/Library/Application Support/Milktown/Preferences.json` 和 `Recent.json`。异常退出时的恢复副本位于同目录的 `Recovery`。这些副本可能包含未保存的正文。使用独立的 `MILKTOWN_HOME` 环境变量可以隔离测试数据。
 - 在「偏好设置 → Markdown」里打开 LaTeX 数学定界符后，可用 [latex.md](fixtures/latex.md) 检查 `\( ... \)` 和 `\[ ... \]`。已打开的文稿会出现「重新载入」提示。点按后重新解析内存里的 Markdown，保留未保存的编辑和原有定界符。
 - 在「主题 → 打开主题文件夹」中放置 CSS。可使用 `base.user.css`、主题名对应的 `.user.css` 或自定义主题。将 [Numbering.css](fixtures/Numbering.css) 放入主题文件夹并选用 Numbering，打开[标题示例](fixtures/headings.md) 即可试用正文、目录、大纲的独立编号。编号不会写入 Markdown。支持的原生排版属性见功能对照。
 - 在「偏好设置 → 导出」中点按加号，从模板建立新的导出项。可为同一格式保留多套选项。列表里的上下箭头、铅笔和减号会同步调整「文件 → 导出」菜单，前四个固定项只可修改设置。「通用」中可指定默认保存位置和 [Pandoc](https://pandoc.org/) 路径。

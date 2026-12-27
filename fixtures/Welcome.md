@@ -1,6 +1,6 @@
 # Welcome
 
-Use **Milktown 2** to write and revise documents on your Mac.
+Use **Milktown** to write and revise documents on your Mac.
 
 [toc]
 

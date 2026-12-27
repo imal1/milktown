@@ -6,7 +6,7 @@
     NSTouchBar *bar=[NSTouchBar new];
     self.presentedBar=bar;
     bar.delegate=self;
-    bar.customizationIdentifier=[@"io.milktown2.editor." stringByAppendingString:layout];
+    bar.customizationIdentifier=[@"io.milktown.editor." stringByAppendingString:layout];
     NSMutableArray *items=[NSMutableArray array];
     for(NSString *item in self.controls[@"buttons"]){
         [items addObject:[item isEqual:@"space"]?NSTouchBarItemIdentifierFlexibleSpace:item];

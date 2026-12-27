@@ -31,8 +31,8 @@ group!(
     APP,
     (
         "about",
-        "About Milktown 2",
-        "关于 Milktown 2",
+        "About Milktown",
+        "关于 Milktown",
         "",
         "info.circle"
     ),
@@ -47,17 +47,11 @@ group!(
     ("-", "", "", "", ""),
     ("services", "Services", "服务", "", ""),
     ("-", "", "", "", ""),
-    ("hide", "Hide Milktown 2", "隐藏 Milktown 2", "", ""),
+    ("hide", "Hide Milktown", "隐藏 Milktown", "", ""),
     ("hideothers", "Hide Others", "隐藏其他", "cmd-alt-h", ""),
     ("showall", "Show All", "全部显示", "", ""),
     ("-", "", "", "", ""),
-    (
-        "quit",
-        "Quit Milktown 2",
-        "退出 Milktown 2",
-        "cmd-q",
-        "power"
-    ),
+    ("quit", "Quit Milktown", "退出 Milktown", "cmd-q", "power"),
 );
 group!(
     FILE,
@@ -1363,7 +1357,7 @@ group!(
     ),
 );
 pub const MAIN: &[(&str, &str, &[Entry])] = &[
-    ("Milktown 2", "Milktown 2", APP),
+    ("Milktown", "Milktown", APP),
     ("File", "文件", FILE),
     ("Edit", "编辑", EDIT),
     ("Paragraph", "段落", PARAGRAPH),

@@ -171,7 +171,7 @@ if '--notices' in sys.argv:
     meta = json.loads(subprocess.check_output([
         'cargo','metadata','--locked','--format-version','1','--filter-platform','aarch64-apple-darwin'
     ],cwd=ROOT))
-    fragments = ['# Milktown 2\n\nOpen-source components and notices\n']
+    fragments = ['# Milktown\n\nOpen-source components and notices\n']
     for file in sorted((ROOT / 'licenses').glob('*.txt')):
         fragments.append('\n## ' + file.stem + '\n\n' + file.read_text())
     for archive in ['syntax.tgz','mathjax.tgz','mhchem.tgz','font.tgz',*[name+'.tgz' for name in FACES]]:
@@ -187,7 +187,7 @@ if '--notices' in sys.argv:
     notices={}
     fragments.append('\n## Rust crates\n')
     for p in sorted(meta['packages'],key=lambda p:(p['name'],p['version'])):
-        if p['name']=='milktown2':
+        if p['name']=='milktown':
             continue
         label = p['name']+' '+p['version']
         fragments.append('- '+label+' · '+(p['license'] or p.get('license_file') or '')+' · '+(p.get('repository') or '')+'\n')

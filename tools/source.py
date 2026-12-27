@@ -23,7 +23,7 @@ def archive(destination):
         if not matches:
             raise SystemExit(f'Missing source {pattern}')
         paths.update(matches)
-    write_archive(destination, paths, ROOT, Path('milktown2'))
+    write_archive(destination, paths, ROOT, Path('milktown'))
 
 
 def write_archive(destination, paths, parent, prefix):
@@ -53,5 +53,5 @@ if __name__ == '__main__':
         files = [p for p in app.rglob('*') if p.is_file()]
         write_archive(Path(sys.argv[3]), files, app.parent, Path())
     else:
-        archive(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'dist/Milktown-2-source.zip')
+        archive(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'dist/Milktown-source.zip')
 

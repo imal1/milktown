@@ -30,9 +30,9 @@ def product_digest():
 
 
 def current_build(build):
-    bundle = ROOT / "dist/Milktown 2.app/Contents"
+    bundle = ROOT / "dist/Milktown.app/Contents"
     info = plistlib.loads((bundle / 'Info.plist').read_bytes())
-    exe = bundle / 'MacOS/milktown2'
+    exe = bundle / 'MacOS/milktown'
     return (info.get('MTSourceDigest') == build.get('sourceDigest') == product_digest()
             and build['sha256'] == hashlib.sha256(exe.read_bytes()).hexdigest()
             and build['passed'])

@@ -88,7 +88,7 @@ static NSNumber *registerMenu(NSDictionary *args){
     registeredBar=menu;
     recentMenu=nil;themesMenu=nil;
     for(NSArray *group in args[@"groups"]){
-        NSMenu *sub=[group[0] isEqual:@"Milktown 2"]?[menu itemAtIndex:0].submenu:[menu itemWithTitle:group[1]].submenu;
+        NSMenu *sub=[group[0] isEqual:@"Milktown"]?[menu itemAtIndex:0].submenu:[menu itemWithTitle:group[1]].submenu;
         if([group[0] isEqual:@"Window"]&&NSApp.windowsMenu!=sub)NSApp.windowsMenu=sub;
         if([group[0] isEqual:@"Themes"]){themesMenu=sub;sub.autoenablesItems=NO;}
         else bindMenu(sub,group[2]);

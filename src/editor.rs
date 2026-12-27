@@ -535,7 +535,7 @@ fn window_task(
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
-            title: Some("Milktown 2".into()),
+            title: Some("Milktown".into()),
             appears_transparent: true,
             traffic_light_position: Some(gpui::point(px(13.), px(13.))),
         }),
@@ -544,9 +544,9 @@ fn window_task(
         } else {
             size(px(380.), px(280.))
         }),
-        tabbing_identifier: (!prefs).then(|| "io.milktown2.document".into()),
+        tabbing_identifier: (!prefs).then(|| "io.milktown.document".into()),
         is_minimizable: !prefs,
-        app_id: Some("io.milktown2.editor".into()),
+        app_id: Some("io.milktown.editor".into()),
         ..Default::default()
     };
     let open = cx.open_window(opts, move |w, cx| {

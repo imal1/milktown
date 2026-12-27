@@ -3,7 +3,7 @@ use gpui::{
     AppContext, Bounds, Context, EntityInputHandler, HeadlessAppContext, Keystroke, MouseButton,
     MouseDownEvent, MouseUpEvent, PlatformInput, Window, WindowHandle, point, px, size,
 };
-use milktown2::{
+use milktown::{
     editor::{Editor, Runtime, Start},
     mac, menus,
     settings::Prefs,
@@ -143,7 +143,7 @@ impl Harness {
         let (a, b) = self.apply(|ed, _, _| (ed.page.caret(from), ed.page.caret(to)));
         self.cx
             .update_window(self.win.into(), |_, w, cx| {
-                let point_at = |r: milktown2::paint::Rect| point(px(r.x + 0.5), px(r.y + 40.));
+                let point_at = |r: milktown::paint::Rect| point(px(r.x + 0.5), px(r.y + 40.));
                 let modifiers = gpui::Modifiers {
                     alt: copy,
                     ..Default::default()
@@ -188,7 +188,7 @@ fn main() -> anyhow::Result<()> {
     let home = std::env::temp_dir().join(format!(
         "milktown-tests-{}-{}",
         std::process::id(),
-        milktown2::storage::now()
+        milktown::storage::now()
     ));
     fs::create_dir_all(&home)?;
     // The harness is single-threaded until the app starts.
@@ -598,7 +598,7 @@ fn main() -> anyhow::Result<()> {
     h.pass("deletions_and_cross_cell_replacement_keep_structure");
     let end = ragged.find(" ...").unwrap() + 4;
     let r = h.apply(|ed, _, _| {
-        ed.doc.select(milktown2::document::Selection {
+        ed.doc.select(milktown::document::Selection {
             anchor: end,
             head: p,
         });
@@ -821,7 +821,7 @@ fn main() -> anyhow::Result<()> {
             assert_eq!(p.text, "let 笔记 = 23;");
             p.spans
                 .iter()
-                .map(|s| s.flags / milktown2::markdown::TOKEN)
+                .map(|s| s.flags / milktown::markdown::TOKEN)
                 .collect::<Vec<_>>()
         })
     };
@@ -862,7 +862,7 @@ fn main() -> anyhow::Result<()> {
                 assert_eq!(row.projection.text, ed.doc.slice(row.range()));
                 let pos = row.projection.text.find("42").unwrap();
                 row.projection.spans.iter().any(|sp| {
-                    sp.src.contains(&pos) && sp.flags / milktown2::markdown::TOKEN == expected
+                    sp.src.contains(&pos) && sp.flags / milktown::markdown::TOKEN == expected
                 })
             });
             if ready {
@@ -932,7 +932,7 @@ fn main() -> anyhow::Result<()> {
     h.key("cmd-down");
     h.act("rule");
     assert!(h.source().contains("body\n\n---\n"));
-    h.apply(|ed, _, _| assert_eq!(ed.doc.index.lines[4].kind, milktown2::markdown::Kind::Rule));
+    h.apply(|ed, _, _| assert_eq!(ed.doc.index.lines[4].kind, milktown::markdown::Kind::Rule));
     h.pass("setext_level_conversion_and_rule_isolation");
     h.key("cmd-a");
     h.text("Example\n```rust\nx\n```\nend");
@@ -1207,7 +1207,7 @@ fn main() -> anyhow::Result<()> {
     h.key("enter");
     assert_eq!(h.source(), "External\n");
     h.pass("external_edit_conflict");
-    for theme in milktown2::settings::THEMES {
+    for theme in milktown::settings::THEMES {
         h.act(&format!("theme:{theme}"));
         assert_eq!(h.apply(|ed, _, _| ed.theme.name.clone()), theme);
     }
@@ -1288,7 +1288,7 @@ fn main() -> anyhow::Result<()> {
     let text = "office first fluffy affine fi e\u{301} 唱歌 👩‍👧‍👧🇨🇳🧑🏽‍🏫 last界";
     h.text(text);
     h.key("cmd-up");
-    for theme in milktown2::settings::THEMES {
+    for theme in milktown::settings::THEMES {
         h.act(&format!("theme:{theme}"));
         h.apply(|ed, _, _| {
             use unicode_segmentation::UnicodeSegmentation;
@@ -1518,7 +1518,7 @@ A $\rain{z}$ cell.";
     h.key("cmd-a");
     h.text(text);
     h.apply(|ed, _, _| {
-        ed.doc.select(milktown2::document::Selection {
+        ed.doc.select(milktown::document::Selection {
             anchor: text.len(),
             head: text.len() - 4,
         });
@@ -1552,7 +1552,7 @@ A $\rain{z}$ cell.";
     assert!(h.source().contains("纸%20鸢%231.png"));
     h.act("image-zoom:50");
     assert_eq!(
-        milktown2::markdown::image_size(&h.source(), (180., 100.), 800.),
+        milktown::markdown::image_size(&h.source(), (180., 100.), 800.),
         (90., 50.)
     );
     assert!(h.source().contains("zoom:50%"));
@@ -1564,7 +1564,7 @@ A $\rain{z}$ cell.";
     h.key("enter");
     assert!(h.source().contains("width:50%"));
     assert_eq!(
-        milktown2::markdown::image_size(&h.source(), (180., 100.), 800.),
+        milktown::markdown::image_size(&h.source(), (180., 100.), 800.),
         (400., 400. / 1.8)
     );
     h.act("image-syntax");
@@ -1591,7 +1591,7 @@ A $\rain{z}$ cell.";
     assert_eq!(h.source().matches("图片/新文件名.png").count(), 3);
     h.apply(|ed, _, _| ed.set_image_root(&home));
     assert!(h.source().contains("typora-root-url: \".\""));
-    let body = milktown2::export::body(&h.source(), &Prefs::default(), Some(&path), true);
+    let body = milktown::export::body(&h.source(), &Prefs::default(), Some(&path), true);
     assert_eq!(body.matches("data:image/png;base64,").count(), 3);
     h.pass("image_move_copy_resize_root_embedding");
     h.act("copy-file-image");
@@ -1623,7 +1623,7 @@ A $\rain{z}$ cell.";
             && doc.contains("  \"Sea\"")
             && doc.contains("`![demo](ocean trip.png)`")
     );
-    let html = milktown2::export::body(&doc, &Prefs::default(), Some(&path), true);
+    let html = milktown::export::body(&doc, &Prefs::default(), Some(&path), true);
     assert_eq!(html.matches("data:image/png;base64,").count(), 4);
     h.pass("rename_image_across_reference_html_and_unescaped_paths");
     remote_images(&mut h, &home, &pasted)?;
@@ -1795,7 +1795,7 @@ A $\rain{z}$ cell.";
     let contents = "İ 🍃 纸飞机\r\n\r\n日落时分";
     fs::write(
         &legacy,
-        milktown2::storage::encode_text(&format!("\u{feff}{contents}"), "UTF-16LE")?,
+        milktown::storage::encode_text(&format!("\u{feff}{contents}"), "UTF-16LE")?,
     )?;
     h.key("cmd-shift-f");
     h.text("纸飞机");
@@ -1926,7 +1926,7 @@ A $\rain{z}$ cell.";
     );
     h.pass("missing_link_offers_creation_without_overwrite_or_lost_edits");
     h.apply(|ed, w, _| {
-        use milktown2::{
+        use milktown::{
             document::Document,
             layout::{Modes, Typesetter},
             media::Media,
@@ -1971,7 +1971,7 @@ A $\rain{z}$ cell.";
     h.pass("wrap_and_mouse_never_split_emoji_clusters");
     inline::check(&mut h);
     if let Some(movie) = std::env::var_os("MILKTOWN_CLIP") {
-        use milktown2::player::{Clip, Player};
+        use milktown::player::{Clip, Player};
         let target = home.join("彩条 test.mp4");
         fs::copy(movie, &target)?;
         h.key("cmd-a");
@@ -2073,7 +2073,7 @@ A $\rain{z}$ cell.";
 }
 
 fn numbering(h: &mut Harness, themes: &std::path::Path) -> anyhow::Result<()> {
-    use milktown2::layout::Picture;
+    use milktown::layout::Picture;
     let before = h.source();
     let sample = include_str!("../fixtures/headings.md");
     fs::write(
@@ -2167,7 +2167,7 @@ fn numbering(h: &mut Harness, themes: &std::path::Path) -> anyhow::Result<()> {
 }
 
 fn toc_levels(h: &mut Harness, themes: &std::path::Path) -> anyhow::Result<()> {
-    use milktown2::layout::Picture;
+    use milktown::layout::Picture;
     let before = h.source();
     let title = "跨行标题 office e\u{301} 温度 🌈 👨‍👩‍👧‍👦 ".repeat(12);
     let sample = format!("Notes\n\n[TOC]\n\n# Start\n\n###### Hidden\n\n## {title}\n\n# End\n");
@@ -2232,7 +2232,7 @@ fn toc_levels(h: &mut Harness, themes: &std::path::Path) -> anyhow::Result<()> {
 }
 
 fn layout_parity(editor: &Editor, win: &Window) {
-    use milktown2::{
+    use milktown::{
         document::Document,
         layout::{Modes, Page, Typesetter},
         media::Media,
@@ -2416,7 +2416,7 @@ echo "https://example.invalid/b.png"
         );
         ed.prefs.set("uploaderArgs", "${filepath}");
     });
-    let selected = milktown2::document::Selection {
+    let selected = milktown::document::Selection {
         anchor: input.find("图%202.png").unwrap() + "图%202.png".len(),
         head: input.find("img1.png").unwrap(),
     };
@@ -2432,7 +2432,7 @@ echo "https://example.invalid/b.png"
         "{links}"
     );
     assert!(links.contains("![B](https://example.invalid/b.png)"));
-    let translated = milktown2::document::Selection {
+    let translated = milktown::document::Selection {
         anchor: links.find("b.png)").unwrap() + "b.png".len(),
         head: selected.head,
     };
@@ -2634,7 +2634,7 @@ echo https://example.invalid/sea.png
     h.pass("custom_export_stdin_and_path");
     let custom = h.apply(|ed, _, _| {
         let id =
-            milktown2::export::profiles::rename_or_add(&mut ed.prefs, None, "custom", "文稿转存")
+            milktown::export::profiles::rename_or_add(&mut ed.prefs, None, "custom", "文稿转存")
                 .unwrap();
         ed.prefs.set(
             &format!("export.{id}.commandArgs"),
@@ -2655,7 +2655,7 @@ echo https://example.invalid/sea.png
     h.act("export-again");
     assert_eq!(fs::read_to_string(&quoted)?, "无格式改动，第二版");
     h.apply(|ed, _, _| {
-        milktown2::export::profiles::modify(&mut ed.prefs, &custom, "remove").unwrap();
+        milktown::export::profiles::modify(&mut ed.prefs, &custom, "remove").unwrap();
     });
     h.act("export-again");
     assert_eq!(fs::read_to_string(&quoted)?, "无格式改动，第二版");
@@ -2668,7 +2668,7 @@ echo https://example.invalid/sea.png
     )?;
     let custom = h.apply(|ed, _, _| {
         let id =
-            milktown2::export::profiles::rename_or_add(&mut ed.prefs, None, "custom", "外部处理")
+            milktown::export::profiles::rename_or_add(&mut ed.prefs, None, "custom", "外部处理")
                 .unwrap();
         ed.prefs
             .set(&format!("export.{id}.customDestination"), "Folder");
@@ -2691,7 +2691,7 @@ echo https://example.invalid/sea.png
     h.act("export-previous");
     h.key("escape");
     h.apply(|ed, _, _| {
-        milktown2::export::profiles::modify(&mut ed.prefs, &custom, "remove").unwrap();
+        milktown::export::profiles::modify(&mut ed.prefs, &custom, "remove").unwrap();
     });
     h.pass("export_custom_folder_and_no_output_dialog");
     fs::write(
@@ -2740,7 +2740,7 @@ echo https://example.invalid/sea.png
         ("markdown", "md", "gfm", "导出测试"),
     ] {
         let id = h.apply(|ed, _, _| {
-            let id = milktown2::export::profiles::rename_or_add(
+            let id = milktown::export::profiles::rename_or_add(
                 &mut ed.prefs,
                 None,
                 kind,
@@ -2947,9 +2947,9 @@ fn tree_interaction(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<(
         .unwrap();
         h.draw();
     };
-    milktown2::storage::clear_recent(true)?;
+    milktown::storage::clear_recent(true)?;
     let temp_path = sub.canonicalize()?;
-    milktown2::storage::remember(&temp_path, true);
+    milktown::storage::remember(&temp_path, true);
     let sidebar = h.apply(|ed, _, _| ed.prefs.number("sideWidth"));
     let width = if sidebar == 0 { 270. } else { sidebar as f32 };
     hover(h, 100., 684.);
@@ -2968,10 +2968,10 @@ fn tree_interaction(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<(
     assert!(!h.apply(|ed, _, _| ed.prefs.on("reverse")));
     hover(h, 72., top + 218.);
     h.click(width - 36., top + 218., false);
-    assert!(milktown2::storage::pinned().contains(&temp_path));
+    assert!(milktown::storage::pinned().contains(&temp_path));
     hover(h, 72., top + 218.);
     h.click(width - 19., top + 218., false);
-    assert!(!milktown2::storage::recent_and_pinned().contains(&temp_path) && temp_path.exists());
+    assert!(!milktown::storage::recent_and_pinned().contains(&temp_path) && temp_path.exists());
     h.key("escape");
     h.pass("folder_action_sort_direction_pin_and_remove_without_deleting");
     drag(h, row(1), row(0), false);
@@ -3180,10 +3180,10 @@ fn tree_interaction(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<(
     );
     h.act("clear_recent");
     h.act("accept");
-    assert!(milktown2::storage::pinned().contains(&sub));
+    assert!(milktown::storage::pinned().contains(&sub));
     h.act(&format!("unpin:{}", sub.display()));
     h.key("escape");
-    assert!(milktown2::storage::pinned().is_empty());
+    assert!(milktown::storage::pinned().is_empty());
     h.pass("pin_quick_open_directory_and_unpin");
     h.key("cmd-a");
     h.text("new edits");
@@ -3289,7 +3289,7 @@ fn remote_images(
         panic!("No response for {id}");
     };
     {
-        use milktown2::player::{Captions, Clip};
+        use milktown::player::{Captions, Clip};
         let clip=Clip::parse(&format!(r#"<video src="sample.mp4"><track src="{base}/test.vtt"><track src="{base}/huge"></video>"#),0).unwrap();
         let mut captions = Captions::default();
         captions.select(&clip.tracks, Some(0), None, None, false, 0.);
@@ -3754,7 +3754,7 @@ fn failed_opens(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()> {
 }
 
 fn export_preferences(h: &mut Harness) -> anyhow::Result<()> {
-    use milktown2::export::profiles;
+    use milktown::export::profiles;
     let previous = h.win;
     h.win = h.cx.open_window(size(px(720.), px(480.)), |w, cx| {
         cx.new(|ctx| Editor::new(Start::Settings, w, ctx))
@@ -3937,7 +3937,7 @@ fn markdown_preferences(h: &mut Harness) -> anyhow::Result<()> {
     assert!(!h.apply(|ed, _, _| ed.prefs.on("mermaidNumbers")));
     assert_eq!(
         h.apply(|ed, _, _| ed.theme.diagram_align),
-        milktown2::table::Align::Center
+        milktown::table::Align::Center
     );
     h.click(570., 432., false);
     h.click(378., 90., false);
@@ -3952,7 +3952,7 @@ fn markdown_preferences(h: &mut Harness) -> anyhow::Result<()> {
     assert!(h.apply(|ed, _, _| ed.prefs.on("mermaidNumbers")));
     assert_eq!(
         h.apply(|ed, _, _| ed.theme.diagram_align),
-        milktown2::table::Align::Left
+        milktown::table::Align::Left
     );
     h.pass("gpui_markdown_diagram_options_validation_cancel_and_apply");
     h.click(235., 274., false);
@@ -4186,7 +4186,7 @@ fn appearance_and_launch(h: &mut Harness) -> anyhow::Result<()> {
     h.text("/tmp");
     h.key("enter");
     assert_eq!(
-        h.apply(|ed, _, _| milktown2::editor::initial_path(&ed.prefs)),
+        h.apply(|ed, _, _| milktown::editor::initial_path(&ed.prefs)),
         Some(std::path::PathBuf::from("/tmp"))
     );
     h.click(236., 166., false);
@@ -4451,7 +4451,7 @@ fn reload_banner(h: &mut Harness) -> anyhow::Result<()> {
             ed.doc.index.lines[0]
                 .marks
                 .iter()
-                .any(|m| m.flags == milktown2::markdown::MATH)
+                .any(|m| m.flags == milktown::markdown::MATH)
         })
     };
     request(h, "latexDelimiters");
@@ -4473,7 +4473,7 @@ fn reload_banner(h: &mut Harness) -> anyhow::Result<()> {
 }
 
 fn pandoc_features(h: &mut Harness, dir: &std::path::Path, tool: &str) -> anyhow::Result<()> {
-    use milktown2::export::profiles::Profile;
+    use milktown::export::profiles::Profile;
     use std::{io::Write, process::Stdio};
     let run = |p: &Prefs, kind: &str, source: &str| -> anyhow::Result<String> {
         let profile = Profile {

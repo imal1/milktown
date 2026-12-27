@@ -13,7 +13,7 @@ pub fn root() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join("Library/Application Support/Milktown 2")
+                .join("Library/Application Support/Milktown")
         })
 }
 pub fn now() -> u128 {

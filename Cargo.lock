@@ -2907,8 +2907,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "milktown2"
-version = "0.1.0"
+name = "milktown"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "gpui-fast",

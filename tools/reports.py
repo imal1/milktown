@@ -60,7 +60,7 @@ for name, passed in pdf["checks"].items():
     record("pdf", name, passed)
 record("pdf", "page_thumbnails", all(page["imageBytes"] > 100 for page in pdf["pages"]))
 
-root = ET.Element("testsuites", name="Milktown 2")
+root = ET.Element("testsuites", name="Milktown")
 summary = {}
 for group, cases in suites.items():
     failed = sum(result is False for result in cases.values())

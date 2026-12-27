@@ -1,4 +1,4 @@
-// Vector source for the Milktown 2 application icon. Compiled only by the packager.
+// Vector source for the Milktown application icon. Compiled only by the packager.
 import AppKit
 
 func rgb(_ color: Int, opacity: CGFloat = 1) -> NSColor {

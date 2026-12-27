@@ -1,6 +1,6 @@
 //! File-system tests run in a private support directory. The child process exits
 //! with dirty buffers, exercising the same recovery scan as a fresh launch.
-use milktown2::{
+use milktown::{
     document::Document,
     mac,
     settings::Prefs,
@@ -41,6 +41,18 @@ fn checkpoint(path: &Path) -> anyhow::Result<()> {
     std::process::exit(0)
 }
 fn main() -> anyhow::Result<()> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--default-home")
+    {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+        assert_eq!(
+            storage::root(),
+            home.join("Library/Application Support/Milktown")
+        );
+        assert!(storage::recoveries().is_empty());
+        return Ok(());
+    }
     if let Some(arg) = std::env::args_os().nth(1).filter(|s| s == "--new-session") {
         let _ = arg;
         return checkpoint(&storage::root().join("活页.md"));
@@ -54,6 +66,14 @@ fn main() -> anyhow::Result<()> {
     let _tmp = Temporary(root.clone());
     // All environment changes precede framework initialization.
     unsafe { std::env::set_var("MILKTOWN_HOME", &root) }
+    assert_eq!(storage::root(), root);
+    let status = Command::new(std::env::current_exe()?)
+        .arg("--default-home")
+        .env_remove("MILKTOWN_HOME")
+        .env("HOME", &root)
+        .status()?;
+    assert!(status.success());
+    pass("milktown_default_and_isolated_support_directories");
     let output = root.join("Exported.md");
     fs::write(&output, "保留文稿")?;
     let stage = storage::ExternalOutput::new(&output)?;
@@ -130,7 +150,7 @@ fn main() -> anyhow::Result<()> {
     let mut state = FileState::new();
     let link = root.join("document link.md");
     symlink(&path, &link)?;
-    let tag = "io.milktown2.test";
+    let tag = "io.milktown.test";
     assert!(
         Command::new("/usr/bin/xattr")
             .args(["-w", tag, "保留标签"])

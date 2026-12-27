@@ -1,5 +1,5 @@
 //! Exercises the exact browser, compression and bitmap paths used by the app.
-use milktown2::{export, mac, settings::Prefs, theme::Theme};
+use milktown::{export, mac, settings::Prefs, theme::Theme};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -23,7 +23,7 @@ fn main() -> anyhow::Result<()> {
     mac::call("initialize", json!({}));
     let mut p = Prefs::default();
     p.set("online", false);
-    p.set("header", "Milktown 2  ${title}");
+    p.set("header", "Milktown  ${title}");
     let t = Theme::from_prefs(&p, false);
     let mut failures = 0;
     let mut results = vec![];
@@ -47,16 +47,16 @@ fn main() -> anyhow::Result<()> {
         && custom.fg == 0x104074
         && custom.bg == 0xeee8df
         && custom.aside == 0xe9dadd
-        && custom.diagram_align == milktown2::table::Align::Right
+        && custom.diagram_align == milktown::table::Align::Right
         && custom.size == 20.
         && custom.leading == 1.75
         && custom.width == 615.
         && custom.heading[1] == 1.8
         && !custom.headers[1].bold
         && custom.headers[1].rule == 3.
-        && custom.headers[1].align == milktown2::table::Align::Center
+        && custom.headers[1].align == milktown::table::Align::Center
         && custom.headers[1].italic
-        && custom.headers[1].case == milktown2::markdown::LetterCase::Upper
+        && custom.headers[1].case == milktown::markdown::LetterCase::Upper
         && custom.quote_style.left == 12.
         && custom.quote_style.pad == 14.
         && custom.quote_style.border == 3.
@@ -434,7 +434,7 @@ fn main() -> anyhow::Result<()> {
         "diagram-settings-through-export",
         v["error"].is_null()
             && v["warning"].as_str() == Some("")
-            && chart.diagram_align == milktown2::table::Align::Left
+            && chart.diagram_align == milktown::table::Align::Left
             && html.contains("md-diagram-panel-preview{text-align:left}")
             && html.matches("<svg").count() >= 3
             && html.contains("sequenceNumber")

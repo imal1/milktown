@@ -1214,8 +1214,8 @@ fields![
     (
         6,
         "quitLast",
-        "Quit Milktown 2 when last window is closed",
-        "关闭最后一个窗口时退出 Milktown 2",
+        "Quit Milktown when last window is closed",
+        "关闭最后一个窗口时退出 Milktown",
         "false",
         "bool"
     ),

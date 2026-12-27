@@ -13,7 +13,7 @@ scratch="$(mktemp -d "$PWD/target/check.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 export MILKTOWN_HOME="$scratch/home"
 export MILKTOWN_TEST_CLIPBOARD=isolated
-export MILKTOWN_RESOURCES="$PWD/dist/Milktown 2.app/Contents/Resources"
+export MILKTOWN_RESOURCES="$PWD/dist/Milktown.app/Contents/Resources"
 if [[ "${1:-}" == --existing ]]; then
     python3 tools/verify.py
 else

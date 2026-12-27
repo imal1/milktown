@@ -1,5 +1,5 @@
 //! Generate the operator's bilingual menu and preference index directly from the app.
-use milktown2::{
+use milktown::{
     menus::{self, Entry},
     settings::{CATEGORIES, SETTINGS, THEMES},
 };

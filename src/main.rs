@@ -1,4 +1,4 @@
-use milktown2::{
+use milktown::{
     editor::{Runtime, Start, launch, request_quit},
     mac,
     menus::{self, Command},
@@ -34,7 +34,7 @@ fn main() {
     app.run(move |cx| {
         let prefs = Prefs::load(mac::call("locale", json!({})).as_bool().unwrap_or(false));
         cx.set_global(Runtime::new(prefs.clone(), false));
-        milktown2::editor::track_closed_windows(cx);
+        milktown::editor::track_closed_windows(cx);
         mac::call("services-install", json!({}));
         menus::keys(cx);
         menus::idle(cx, &prefs);
@@ -78,8 +78,8 @@ fn main() {
             launch(cx, Start::external(path), 0);
             launched = true
         }
-        if !milktown2::editor::restore_session(cx, opened) && !launched {
-            let item = milktown2::editor::initial_path(&prefs);
+        if !milktown::editor::restore_session(cx, opened) && !launched {
+            let item = milktown::editor::initial_path(&prefs);
             launch(cx, item.map_or(Start::Blank, Start::Path), 0)
         }
         cx.activate(true);

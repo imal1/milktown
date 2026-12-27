@@ -13,7 +13,7 @@ def build_id(stage):
     root = Path(__file__).resolve().parents[1]
     if stage.parent != root / 'target' or not stage.name.startswith('stage.'):
         raise ValueError("Expected an application staging directory")
-    executable = stage / 'Milktown 2.app/Contents/MacOS/milktown2'
+    executable = stage / 'Milktown.app/Contents/MacOS/milktown'
     if executable.resolve() != executable:
         raise ValueError("Invalid executable location")
     data = bytearray(executable.read_bytes())

@@ -5,7 +5,7 @@ import errno,json,os,shutil,socket,subprocess,sys,tempfile,time
 project=Path(__file__).resolve().parents[1]
 folder=Path(os.getenv('BB_THREAD_STORAGE',project/'target'/'checks'))
 folder.mkdir(exist_ok=True,parents=True)
-exe=project/'dist'/'Milktown 2.app'/'Contents'/'MacOS'/'milktown2'
+exe=project/'dist'/'Milktown.app'/'Contents'/'MacOS'/'milktown'
 isolated=['/usr/bin/sandbox-exec','-f',str(project/'tools'/'offline.sb')]
 # Verify the profile against our own loopback listener. This also distinguishes
 # a denied connection from a closed port or an absent Internet connection.

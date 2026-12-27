@@ -2,7 +2,7 @@
 //! The test driver requires a disposable MILKTOWN_HOME and never opens user files.
 use anyhow::{Context, ensure};
 use gpui::{App, AsyncApp, WindowHandle};
-use milktown2::{
+use milktown::{
     editor::{Editor, Runtime, Start, initial_path, launch, request_quit, restore_session},
     mac, menus,
     settings::Prefs,
@@ -453,8 +453,8 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
     );
     let original = draft.update(app, |ed, _, _| ed.doc.source())?;
     let recovery = draft.update(app, |ed, _, _| ed.file.recovery.clone())?;
-    let record: milktown2::storage::Recovery =
-        milktown2::storage::read_json(&recovery).context("checkpoint")?;
+    let record: milktown::storage::Recovery =
+        milktown::storage::read_json(&recovery).context("checkpoint")?;
     ensure!(record.path.as_ref() == Some(&moved) && record.text == original);
     draft.update(app, |ed, w, cx| {
         ed.command("save", w, cx);
@@ -513,7 +513,7 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
         ed.doc.index.lines[0]
             .marks
             .iter()
-            .any(|m| m.flags == milktown2::markdown::MATH)
+            .any(|m| m.flags == milktown::markdown::MATH)
     };
     ensure!(
         scratch.update(app, |ed, _, _| !latex(ed) && ed.prefs.on("autoLinks"))?,
@@ -667,7 +667,7 @@ async fn verify_restore(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
     settle(app).await;
     let list = app.update(|cx| windows(cx));
     ensure!(list.len() == 2, "restored {} windows", list.len());
-    let mut checks: Vec<String> = milktown2::storage::read_json(&dir.join("lifecycle.json"))
+    let mut checks: Vec<String> = milktown::storage::read_json(&dir.join("lifecycle.json"))
         .context("no lifecycle records")?;
     let heading_window = list
         .iter()
@@ -710,7 +710,7 @@ async fn verify_restore(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
         })??;
     }
     ensure!(
-        milktown2::storage::recoveries().is_empty(),
+        milktown::storage::recoveries().is_empty(),
         "discard resurrected recovery"
     );
     checks.push("discard_does_not_restore_unsaved_text".into());
@@ -724,19 +724,19 @@ async fn verify_restore(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
     prefs.set("launch", "Recent");
     prefs.set("recent", false);
     ensure!(initial_path(&prefs).is_none());
-    milktown2::storage::clear_recent(false)?;
+    milktown::storage::clear_recent(false)?;
     ensure!(
         !app.update(|cx| restore_session(cx, Default::default())),
         "window history survived clear"
     );
     checks.push("launch_directory_and_clear_history".into());
-    app.update(milktown2::editor::save_session)?;
+    app.update(milktown::editor::save_session)?;
     let restored = app.update(|cx| windows(cx));
     for (i, doc) in restored.into_iter().enumerate() {
         doc.update(app, |ed, w, cx| ed.command("close", w, cx))?;
         settle(app).await;
         let recorded: Vec<serde_json::Value> =
-            milktown2::storage::read_json(&dir.join("Session.json"))
+            milktown::storage::read_json(&dir.join("Session.json"))
                 .context("session after close")?;
         ensure!(
             recorded.len() == 1 - i,
@@ -802,7 +802,7 @@ fn main() -> anyhow::Result<()> {
         prefs.set("online", false);
         prefs.set("autoSave", false);
         cx.set_global(Runtime::new(prefs.clone(), false));
-        milktown2::editor::track_closed_windows(cx);
+        milktown::editor::track_closed_windows(cx);
         mac::call("services-install", json!({}));
         menus::keys(cx);
         menus::idle(cx, &prefs);

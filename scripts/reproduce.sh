@@ -15,19 +15,19 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd -P)"
 scratch="$(mktemp -d "$base/target/reproduce.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
-ditto -x -k "$base/dist/Milktown-2-source.zip" "$scratch"
+ditto -x -k "$base/dist/Milktown-source.zip" "$scratch"
 (
-    cd "$scratch/milktown2"
+    cd "$scratch/milktown"
     mkdir -p target/downloads
     cp "$base"/target/downloads/* target/downloads/
     export CARGO_NET_OFFLINE=true
     export BB_THREAD_STORAGE="$scratch/checks"
     bash scripts/build.sh --zip
-    diff -qr "$base/dist/Milktown 2.app" "dist/Milktown 2.app"
-    cmp "$base/dist/Milktown-2-arm64.zip" dist/Milktown-2-arm64.zip
-    cmp "$base/dist/Milktown-2-source.zip" dist/Milktown-2-source.zip
+    diff -qr "$base/dist/Milktown.app" "dist/Milktown.app"
+    cmp "$base/dist/Milktown-arm64.zip" dist/Milktown-arm64.zip
+    cmp "$base/dist/Milktown-source.zip" dist/Milktown-source.zip
 )
-python3 - "$out" "$scratch/milktown2" <<'PY'
+python3 - "$out" "$scratch/milktown" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 root = Path.cwd()
@@ -35,7 +35,7 @@ rebuilt = Path(sys.argv[2])
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 artifacts = {}
-for name in ['Milktown-2-arm64.zip', 'Milktown-2-source.zip', 'Milktown 2.app/Contents/MacOS/milktown2']:
+for name in ['Milktown-arm64.zip', 'Milktown-source.zip', 'Milktown.app/Contents/MacOS/milktown']:
     artifacts[name] = {
         'original': digest(root / 'dist' / name),
         'rebuilt': digest(rebuilt / 'dist' / name),
