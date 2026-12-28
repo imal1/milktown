@@ -258,6 +258,16 @@ impl Composed {
     }
 }
 
+pub(super) fn measure(
+    window: &Window,
+    p: &Projection,
+    style: Style,
+    t: &Theme,
+) -> Option<ShapedLine> {
+    let mut pieces = plan(window, p, style, t)?;
+    Some(assemble(&p.text, style.size, &mut pieces))
+}
+
 pub(super) fn layout(
     window: &Window,
     p: &Projection,

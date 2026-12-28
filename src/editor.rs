@@ -50,6 +50,7 @@ mod spelling;
 mod syntax_change;
 mod touch;
 mod transfer;
+mod updates;
 mod versions;
 mod widgets;
 
@@ -63,6 +64,8 @@ pub struct Runtime {
     quit_decisions: HashSet<(gpui::WindowId, u64)>,
     opening: HashSet<PathBuf>,
     opening_settings: bool,
+    update_checked: bool,
+    pending_update: Option<crate::update::PreparedUpdate>,
 }
 impl Global for Runtime {}
 impl Runtime {
@@ -77,6 +80,8 @@ impl Runtime {
             quit_decisions: HashSet::new(),
             opening: HashSet::new(),
             opening_settings: false,
+            update_checked: false,
+            pending_update: None,
         }
     }
 }
@@ -458,6 +463,7 @@ pub struct Editor {
     css_job: Option<u64>,
     css_width: f32,
     css_at: Instant,
+    updates: updates::UpdateFlow,
 }
 fn is_dark(w: &Window) -> bool {
     matches!(
@@ -754,7 +760,16 @@ impl Editor {
             css_job: None,
             css_width: 0.,
             css_at: now,
+            updates: Default::default(),
         };
+        if !test
+            && !settings
+            && editor.prefs.on("autoUpdate")
+            && !cx.global::<Runtime>().update_checked
+        {
+            cx.global_mut::<Runtime>().update_checked = true;
+            editor.updates.schedule_auto();
+        }
         if editor.file.encoding != "UTF-8" {
             editor.notify(format!("{} · {}", editor.title(), editor.file.encoding))
         }
@@ -1065,6 +1080,7 @@ impl Editor {
             self.command(&task, w, cx)
         }
         self.poll_jobs(w, cx);
+        self.poll_updates(w, cx);
         self.poll_image_batch(w, cx);
         if self.side.previews.poll() {
             cx.notify();

@@ -15,6 +15,10 @@ use gpui::{
 };
 use std::{ops::Range, path::Path, sync::Arc};
 
+pub(crate) fn is_block_separator(lines: &[Line], n: usize) -> bool {
+    n > 0 && n + 1 < lines.len() && lines[n].kind == Kind::Empty && lines[n - 1].kind != Kind::Empty
+}
+
 #[derive(Clone)]
 pub struct Row {
     pub rect: Rect,
@@ -628,10 +632,16 @@ impl Page {
             .positions
             .partition_point(|&p| p <= y)
             .saturating_sub(1);
-        let start = self
-            .rows
-            .partition_point(|r| r.logical < n.saturating_sub(1));
-        let end = self.rows.partition_point(|r| r.logical <= n + 1);
+        let mut start = self.rows.partition_point(|r| r.logical < n);
+        if start > 0 {
+            let prev = self.rows[start - 1].logical;
+            start = self.rows.partition_point(|r| r.logical < prev);
+        }
+        let mut end = self.rows.partition_point(|r| r.logical <= n);
+        if end < self.rows.len() {
+            let next = self.rows[end].logical;
+            end = self.rows.partition_point(|r| r.logical <= next);
+        }
         let subset = if end > start {
             &self.rows[start..end]
         } else {
@@ -1078,6 +1088,121 @@ impl Page {
     }
 }
 
+fn unbreakable_width(p: &Projection, line: &ShapedLine, size: f32, t: &Theme) -> f32 {
+    let text = &p.text;
+    if text.is_empty() {
+        return 0.;
+    }
+    let trailing_punct = |s: &str| {
+        s.starts_with([
+            '，', '。', '！', '、', '？', '：', '；', ')', ']', '）', '】', '」', '》', '”', '’',
+        ])
+    };
+    let can_break_after = |c: char| {
+        c.is_whitespace() || c == '-' || (c as u32 >= 0x2e80 && !"「【（『《“‘".contains(c))
+    };
+    let mut hard = p
+        .spans
+        .iter()
+        .filter(|s| s.flags & BREAK != 0)
+        .map(|s| s.show.end)
+        .peekable();
+    let mut segments: Vec<Range<usize>> = Vec::new();
+    let mut start = 0;
+    let mut iter = text.char_indices().peekable();
+    while let Some((i, c)) = iter.next() {
+        let next = i + c.len_utf8();
+        let mut is_break = false;
+        while hard.next_if(|&h| h <= next).is_some() {
+            is_break = true;
+        }
+        if !is_break && can_break_after(c) {
+            is_break = iter
+                .peek()
+                .is_none_or(|&(ni, _)| !trailing_punct(&text[ni..]));
+        }
+        if is_break {
+            let trimmed = text[start..next].trim_end();
+            if !trimmed.is_empty() {
+                segments.push(start..start + trimmed.len());
+            }
+            start = next;
+        }
+    }
+    if start < text.len() {
+        let trimmed = text[start..].trim_end();
+        if !trimmed.is_empty() {
+            segments.push(start..start + trimmed.len());
+        }
+    }
+    if segments.is_empty() {
+        return 0.;
+    }
+    let width = f32::from(line.width());
+    if segments.len() == 1 && segments[0] == (0..text.len()) {
+        return width;
+    }
+    let glyphs: Vec<(usize, f32)> = line
+        .runs
+        .iter()
+        .flat_map(|run| run.glyphs.iter())
+        .map(|g| (g.index, f32::from(g.position.x)))
+        .collect();
+    let ordered = glyphs
+        .windows(2)
+        .all(|w| w[0].0 <= w[1].0 && w[0].1 <= w[1].1);
+    let x_at = |idx: usize| -> f32 {
+        if idx == 0 {
+            0.
+        } else if idx >= text.len() {
+            width
+        } else if ordered {
+            let k = glyphs.partition_point(|g| g.0 < idx);
+            glyphs.get(k).map_or(width, |g| g.1)
+        } else {
+            f32::from(line.x_for_index(idx))
+        }
+    };
+    let span_pad_left = |idx: usize| -> f32 {
+        if idx == 0 {
+            return 0.;
+        }
+        let kind_of = |flags: u32| {
+            if flags & INLINE_CODE != 0 {
+                INLINE_CODE
+            } else {
+                flags & MARK
+            }
+        };
+        let i = p.spans.partition_point(|s| s.show.end <= idx);
+        let Some(cur) = p.spans.get(i).filter(|s| s.show.start == idx) else {
+            return 0.;
+        };
+        let k = kind_of(cur.flags);
+        if k == 0 || i > 0 && p.spans[i - 1].show.end == idx && kind_of(p.spans[i - 1].flags) == k {
+            return 0.;
+        }
+        match k {
+            INLINE_CODE => t.inline_code.left * size,
+            MARK => t.highlight.left * size,
+            _ => 0.,
+        }
+    };
+    let mut widest = 0.0f32;
+    for seg in segments {
+        let s = &text[seg.clone()];
+        let lead = s.len() - s.trim_start().len();
+        let a = seg.start + lead;
+        let b = seg.end;
+        if a >= b {
+            continue;
+        }
+        let w = (x_at(b) - x_at(a)).abs() + span_pad_left(a) - span_pad_left(b);
+        widest = widest.max(w);
+    }
+    widest
+}
+
 fn table_block(
     e: &mut Typesetter,
     out: &mut Page,
@@ -1112,6 +1237,7 @@ fn table_block(
     let minimum = (normal.size * 4.).max(70.).max(2. * pad_x + 20.);
     let full = area.w.max(nw as f32 * minimum);
     let mut widths = vec![(2. * pad_x).max(2.); nw];
+    let mut floors = vec![minimum; nw];
     let features = e.prefs.features();
     for n in group.clone() {
         let l = &lines[n];
@@ -1127,8 +1253,10 @@ fn table_block(
             if settings.uppercase[kind] {
                 display.transform_case(LetterCase::Upper);
             }
-            let line = shape(e.window, &display, styles[kind], t);
+            let line = inline::measure(e.window, &display, styles[kind], t)
+                .unwrap_or_else(|| shape(e.window, &display, styles[kind], t));
             let mut left = 0.;
+            let mut cell_max = 0.0f32;
             for end in display
                 .spans
                 .iter()
@@ -1136,25 +1264,67 @@ fn table_block(
                 .map(|s| f32::from(line.x_for_index(s.show.end)))
                 .chain([f32::from(line.width())])
             {
+                cell_max = cell_max.max(end - left);
                 widths[column] = widths[column].max((end - left + 2. * pad_x).min(full));
                 left = end;
             }
+            if cell_max + 2. * pad_x > floors[column] {
+                let min_w = (unbreakable_width(&display, &line, styles[kind].size, t) + 2. * pad_x)
+                    .ceil()
+                    .min(full);
+                floors[column] = floors[column].max(min_w);
+            }
         }
     }
-    let mut remaining = full;
-    let mut weight = widths.iter().sum::<f32>();
-    let mut order: Vec<_> = (0..nw).collect();
-    order.sort_unstable_by(|&a, &b| widths[a].total_cmp(&widths[b]));
-    for index in order {
-        let intrinsic = widths[index];
-        let allocated = if weight > intrinsic {
-            (remaining * intrinsic / weight).max(minimum)
+    let min_fit: f32 = widths.iter().map(|&w| w.max(minimum)).sum();
+    if min_fit <= full {
+        let mut remaining = full;
+        let mut weight = widths.iter().sum::<f32>();
+        let mut order: Vec<_> = (0..nw).collect();
+        order.sort_unstable_by(|&a, &b| widths[a].total_cmp(&widths[b]));
+        for index in order {
+            let intrinsic = widths[index];
+            let allocated = if weight > intrinsic {
+                (remaining * intrinsic / weight).max(minimum)
+            } else {
+                remaining
+            };
+            widths[index] = allocated;
+            remaining -= allocated;
+            weight -= intrinsic;
+        }
+    } else {
+        for (floor, &width) in floors.iter_mut().zip(&widths) {
+            *floor = floor.min(width.ceil().max(minimum));
+        }
+        let floor_sum: f32 = floors.iter().sum();
+        if floor_sum > full {
+            let budget = (full - nw as f32 * minimum).max(0.);
+            let need: f32 = floors.iter().map(|&f| (f - minimum).max(0.)).sum();
+            for (width, &floor) in widths.iter_mut().zip(&floors) {
+                *width = if need > 0. {
+                    minimum + budget * (floor - minimum).max(0.) / need
+                } else {
+                    minimum
+                };
+            }
         } else {
-            remaining
-        };
-        widths[index] = allocated;
-        remaining -= allocated;
-        weight -= intrinsic;
+            let extra = full - floor_sum;
+            let grow: Vec<f32> = widths
+                .iter()
+                .zip(&floors)
+                .map(|(&w, &f)| (w - f).max(0.))
+                .collect();
+            let grow_sum: f32 = grow.iter().sum();
+            for ((width, &floor), &g) in widths.iter_mut().zip(&floors).zip(&grow) {
+                *width = floor
+                    + if grow_sum > 0. {
+                        extra * g / grow_sum
+                    } else {
+                        extra / nw as f32
+                    };
+            }
+        }
     }
     out.wide = out.wide.max(area.x + full + area.x.min(30.));
     let mut y = area.y;
@@ -1996,16 +2166,10 @@ impl Typesetter<'_> {
                     style.color = t.quote;
                     align = Align::Left;
                 }
-                Kind::Empty
-                    if n != active
-                        && n + 1 < lines.len()
-                        && n > 0
-                        && lines[n - 1].kind != Kind::Empty =>
-                {
-                    // Adjacent block margins collapse. A blank source line is
-                    // still a real caret target and expands when it becomes active.
-                    style.line = if lines[n - 1].kind == Kind::Item
-                        && lines[n + 1].kind == Kind::Item
+                Kind::Empty if n != active && is_block_separator(lines, n) => {
+                    // Adjacent block margins collapse into pure spacing rather than
+                    // an editable stubby-caret line; explicit blank paragraphs stay full height.
+                    let gap = if lines[n - 1].kind == Kind::Item && lines[n + 1].kind == Kind::Item
                     {
                         let list = |i: usize| {
                             &t.lists
@@ -2029,6 +2193,9 @@ impl Typesetter<'_> {
                     } else {
                         pt * 0.78
                     };
+                    y += gap;
+                    n += 1;
+                    continue;
                 }
                 Kind::Heading(level) => {
                     let sz = pt * t.heading[*level as usize - 1];
@@ -2094,11 +2261,24 @@ impl Typesetter<'_> {
                     continue;
                 }
                 Kind::Rule if n != active => {
-                    out.artwork(
-                        Rect::new(x, y + lh / 2. - 1., max, 2.),
-                        Fill(t.rule),
-                        Some(format!("goto:{}", l.start)),
-                    );
+                    out.add(Rect::new(x, y + lh / 2. - 1., max, 2.), Fill(t.rule));
+                    out.rows.push(Row {
+                        rect: Rect::new(x, y, max, lh),
+                        line: out
+                            .blank
+                            .get_or_insert_with(|| Arc::new(ShapedLine::default()))
+                            .clone(),
+                        projection: Projection {
+                            range: 0..l.raw.len(),
+                            ..Default::default()
+                        },
+                        base: l.start,
+                        logical: n,
+                        cell: None,
+                        stops: Default::default(),
+                        optical_offset: 0.,
+                        pieces: None,
+                    });
                     y += lh;
                     n += 1;
                     continue;

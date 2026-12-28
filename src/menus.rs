@@ -36,6 +36,13 @@ group!(
         "",
         "info.circle"
     ),
+    (
+        "check-update",
+        "Check for Updates…",
+        "检查更新…",
+        "",
+        "arrow.down.circle"
+    ),
     ("-", "", "", "", ""),
     (
         "preferences",

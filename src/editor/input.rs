@@ -335,7 +335,7 @@ impl Editor {
         let next = match id {
             "left" | "right" | "word-left" | "word-right" => {
                 let right = id.ends_with("right");
-                if !extend && !d.sel.empty() && !id.starts_with("word-") {
+                let mut next = if !extend && !d.sel.empty() && !id.starts_with("word-") {
                     if right {
                         d.sel.range().end
                     } else {
@@ -358,7 +358,14 @@ impl Editor {
                     }
                 } else {
                     d.step(p, right, id.starts_with("word-"))
+                };
+                if styled
+                    && !extend
+                    && crate::layout::is_block_separator(&d.index.lines, d.line(next))
+                {
+                    next = d.step(next, right, false);
                 }
+                next
             }
             "up" | "down" => {
                 if self.field.is_some() {

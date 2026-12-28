@@ -53,7 +53,7 @@ fn main() {
                 "new" | "new-tab" | "new-window" => launch(cx, Start::Blank, 0),
                 _ if id.starts_with("open:") => launch(cx, Start::Path(id[5..].into()), 0),
                 "reopen" | "open" | "folder" | "clear_recent" | "import" | "quick" | "guide"
-                | "reference" | "shortcuts" | "licenses" | "themes" => {
+                | "reference" | "shortcuts" | "licenses" | "themes" | "check-update" => {
                     launch(cx, Start::Action(id.into()), 0)
                 }
                 _ => (),

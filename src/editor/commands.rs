@@ -673,6 +673,9 @@ impl Editor {
                     self.save_diagram_options(draft, padding, w, cx);
                 }
             }
+            "update-available" | "update-ready" | "update-manual" | "update-failed" => {
+                self.update_dialog_choice(id, secondary, w, cx);
+            }
             "open-failed" => {
                 if secondary {
                     self.panel("open", None, w);
@@ -1162,22 +1165,45 @@ impl Editor {
             "backspace" | "delete" if join.is_some() => d.replace(join.unwrap(), ""),
             "backspace" if block && d.remove_prefix() => {}
             "backspace" | "delete" | "erase-word" | "erase-forward" => {
-                let pair = if self.field.is_none()
-                    && !self.modes.source
-                    && id == "backspace"
-                    && self.doc.sel.empty()
-                {
-                    let end = self.doc.cursor();
-                    let token = self.doc.slice(self.doc.step(end, false, false)..end);
-                    self.prefs.auto_pair(&token)
-                } else {
-                    false
+                let empty_after_sep = block && id == "backspace" && self.doc.sel.empty() && {
+                    let n = self.doc.line(self.doc.cursor());
+                    let lines = &self.doc.index.lines;
+                    lines[n].kind == Kind::Empty
+                        && n >= 2
+                        && crate::layout::is_block_separator(lines, n - 1)
+                        && lines.get(n + 1).is_some_and(|l| l.kind == Kind::Empty)
                 };
-                self.active_mut().erase(
-                    matches!(id, "delete" | "erase-forward"),
-                    id.starts_with("erase-"),
-                    pair,
-                )
+                if empty_after_sep {
+                    let n = self.doc.line(self.doc.cursor());
+                    let range =
+                        self.doc.index.lines[n - 1].start..self.doc.index.lines[n + 1].start;
+                    let back = self.doc.index.lines[n - 2].end();
+                    self.doc.replace(range, "");
+                    self.doc.to(back, false);
+                } else {
+                    let pair = if self.field.is_none()
+                        && !self.modes.source
+                        && id == "backspace"
+                        && self.doc.sel.empty()
+                    {
+                        let end = self.doc.cursor();
+                        let token = self.doc.slice(self.doc.step(end, false, false)..end);
+                        self.prefs.auto_pair(&token)
+                    } else {
+                        false
+                    };
+                    self.active_mut().erase(
+                        matches!(id, "delete" | "erase-forward"),
+                        id.starts_with("erase-"),
+                        pair,
+                    );
+                    if block && id == "backspace" && self.doc.sel.empty() {
+                        let n = self.doc.line(self.doc.cursor());
+                        if crate::layout::is_block_separator(&self.doc.index.lines, n) {
+                            self.doc.to(self.doc.index.lines[n - 1].end(), false);
+                        }
+                    }
+                }
             }
             "enter" | "soft" => {
                 if self.field.is_some() {
@@ -1637,6 +1663,7 @@ impl Editor {
                     | "reset"
                     | "clear_recent"
                     | "preferences"
+                    | "check-update"
                     | "about"
                     | "hide"
                     | "showall"
@@ -1833,6 +1860,7 @@ impl Editor {
                     }
                 });
             }
+            "check-update" => self.start_update_check(true, w),
             "minimize" | "all" | "tabs" | "nexttab" | "prevtab" | "movetab" | "mergetabs"
             | "hide" | "hideothers" | "showall" | "about" => {
                 mac::invoke(Some(w), "cmd", json!({"cmd":id}));

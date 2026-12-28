@@ -38,6 +38,13 @@ pub fn quit_next(cx: &mut App) {
         });
     }
     cx.defer(|cx| {
+        if let Some(prepared) = cx.global_mut::<Runtime>().pending_update.take() {
+            let relaunch = !cx.global::<Runtime>().test;
+            if let Err(error) = crate::update::spawn_apply_and_relaunch(&prepared, relaunch) {
+                eprintln!("Could not apply update: {error}");
+                prepared.cleanup();
+            }
+        }
         mac::call("services-approved", json!({}));
         cx.quit()
     })
@@ -252,12 +259,16 @@ impl Editor {
         if let Some(token) = self.side.cancel.take() {
             token.store(true, std::sync::atomic::Ordering::Relaxed)
         }
+        self.updates.cleanup(&mut self.jobs);
     }
     pub(super) fn cancel_pending(&mut self, cx: &mut Context<Self>) {
         self.pending = None;
         self.jump_after = None;
         cx.global_mut::<Runtime>().quit_decisions.clear();
         cx.global_mut::<Runtime>().quitting = false;
+        if let Some(prepared) = cx.global_mut::<Runtime>().pending_update.take() {
+            prepared.cleanup();
+        }
     }
     pub(super) fn approve_transition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if !self.doc.dirty() {
@@ -834,6 +845,10 @@ impl Editor {
             };
             let job = self.jobs.remove(i);
             cx.notify();
+            if job.action.starts_with("update-") {
+                self.finish_update_job(job, value, w, cx);
+                continue;
+            }
             if value["cancel"].as_bool() == Some(true) {
                 if job.action == "save" {
                     self.cancel_pending(cx)
