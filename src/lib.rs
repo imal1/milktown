@@ -14,3 +14,4 @@ pub mod settings;
 pub mod storage;
 pub mod table;
 pub mod theme;
+pub mod update;

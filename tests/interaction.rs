@@ -2062,6 +2062,8 @@ A $\rain{z}$ cell.";
     appearance_and_launch(&mut h)?;
     copy_presets(&mut h, &home, &moved)?;
     reload_banner(&mut h)?;
+    layout_stability_and_table_wrap(&mut h)?;
+    online_update_flow(&mut h, &home)?;
     if let Some(dir) = std::env::var_os("BB_THREAD_STORAGE") {
         fs::write(
             PathBuf::from(dir).join("interaction.json"),
@@ -4549,5 +4551,415 @@ fn pandoc_features(h: &mut Harness, dir: &std::path::Path, tool: &str) -> anyhow
         );
     }
     h.pass("pandoc_reference_link_and_footnote_placement_all_three_modes_webtex");
+    Ok(())
+}
+
+fn layout_stability_and_table_wrap(h: &mut Harness) -> anyhow::Result<()> {
+    let previous = h.win;
+    h.win = h.cx.open_window(size(px(960.), px(700.)), |w, cx| {
+        cx.new(|ctx| Editor::new(Start::Blank, w, ctx))
+    })?;
+    h.draw();
+    h.act("theme:GitHub");
+    h.act("set:size:0");
+    let sample = "\
+## 0. 通用说明\n\
+\n\
+### 0.1 响应结构\n\
+\n\
+失败时 `status` 非 200，`message` 为可直接提示用户的文案。\n\
+\n\
+### 0.2 数据口径\n\
+\n\
+| 项 | 说明 |\n\
+| --- | --- |\n\
+| `annualRate` | 年利率，小数存储与传输：`0.031200` = 3.12%。页面展示 = 值 × 100，保留 4 位小数；新增输入最多 6 位小数（对应百分数 4 位） |\n\
+| `effectiveStart` | 生效起期 `YYYY-MM-DD` |\n\
+| `effectiveEnd` | 生效止期 `YYYY-MM-DD`；`null` 表示长期有效，页面展示为 `-` |\n\
+| 状态 `status` | 后端按当天日期推导，只需展示：`未生效` / `生效中` / `已失效` |\n\
+| `deletable` | 后端计算，控制列表【删除】按钮是否可用 |\n\
+\n\
+---\n\
+\n\
+## 1. 分页查询活期利率\n\
+\n\
+后续段落一\n\n后续段落二\n\n后续段落三\n\n后续段落四\n\n后续段落五\n\n后续段落六\n\n后续段落七\n\n后续段落八\n\n后续段落九\n\n后续段落十";
+    h.text(sample);
+    h.act("goto:0");
+
+    let (baseline, rule_line, rule_start, h3_pos, gap_points, rule_band, h2_end) =
+        h.apply(|ed, w, cx| {
+            layout_parity(ed, w);
+            let line_box = |ed: &mut Editor, n: usize, w: &mut Window, cx: &mut Context<Editor>| {
+                let p = ed.doc.content_position(ed.doc.index.lines[n].start);
+                let u = ed.doc.to_utf16(p);
+                let b = ed.bounds_for_range(u..u, Bounds::default(), w, cx).unwrap();
+                (
+                    f32::from(b.origin.x),
+                    f32::from(b.origin.y),
+                    f32::from(b.size.height),
+                )
+            };
+            let rule_line = ed
+                .doc
+                .index
+                .lines
+                .iter()
+                .position(|l| l.kind == milktown::markdown::Kind::Rule)
+                .unwrap();
+            let rule_start = ed.doc.index.lines[rule_line].start;
+            let rule_row = ed
+                .page
+                .rows
+                .iter()
+                .find(|r| r.logical == rule_line)
+                .expect("inactive rule has a full-height hit row");
+            assert!(
+                rule_row.rect.h >= 20.,
+                "rule row height {}",
+                rule_row.rect.h
+            );
+            // Block-separator empty lines must not emit hit rows when inactive.
+            for sep in [1usize, 3, 5, 7, rule_line - 1, rule_line + 1] {
+                assert!(
+                    !ed.page.rows.iter().any(|r| r.logical == sep),
+                    "separator line {sep} should not emit a hit row"
+                );
+            }
+            let (hx, hy, hh) = line_box(ed, 6, w, cx);
+            let (rx, ry, rh) = line_box(ed, rule_line, w, cx);
+            let scroll = ed.page.positions[0] - line_box(ed, 0, w, cx).1;
+            let gap_points: Vec<(usize, f32, f32)> = [1usize, 5, 7, rule_line - 1, rule_line + 1]
+                .into_iter()
+                .map(|sep| {
+                    let y = (ed.page.positions[sep] + ed.page.positions[sep + 1]) * 0.5 - scroll;
+                    (sep, hx + 8., y)
+                })
+                .collect();
+            (
+                ed.page.positions.clone(),
+                rule_line,
+                rule_start,
+                (hx + 8., hy + hh * 0.5),
+                gap_points,
+                (rx + 40., ry, rh),
+                ed.doc.index.lines[0].end(),
+            )
+        });
+
+    // Clicking inside inter-block margins snaps to a real adjacent block with a full-height caret
+    // and never shifts layout or spawns a stubby separator caret.
+    for (sep, x, y) in gap_points {
+        h.click(x, y, false);
+        h.apply(|ed, w, _| {
+            let line = ed.doc.line(ed.doc.cursor());
+            assert_ne!(line, sep, "clicked gap landed on separator line {sep}");
+            assert_ne!(
+                ed.doc.index.lines[line].kind,
+                milktown::markdown::Kind::Empty
+            );
+            assert!(
+                ed.page.caret(ed.doc.cursor()).h >= 20.,
+                "caret too short on line {line}"
+            );
+            assert_eq!(ed.page.positions, baseline);
+            layout_parity(ed, w);
+        });
+    }
+
+    // Arrow keys skip block-separator empty lines; Enter creates a full-height blank paragraph
+    // and Backspace removes it without stranding the caret on the separator.
+    h.act("goto:0");
+    h.key("down");
+    assert_eq!(h.apply(|ed, _, _| ed.doc.line(ed.doc.cursor())), 2);
+    h.key("up");
+    assert_eq!(h.apply(|ed, _, _| ed.doc.line(ed.doc.cursor())), 0);
+    h.act(&format!("goto:{h2_end}"));
+    h.key("right");
+    assert_eq!(h.apply(|ed, _, _| ed.doc.line(ed.doc.cursor())), 2);
+    h.key("left");
+    assert_eq!(h.apply(|ed, _, _| ed.doc.cursor()), h2_end);
+    h.key("enter");
+    h.apply(|ed, w, _| {
+        assert_eq!(ed.doc.line(ed.doc.cursor()), 2);
+        assert_eq!(ed.doc.index.lines[2].kind, milktown::markdown::Kind::Empty);
+        assert!(
+            ed.page.caret(ed.doc.cursor()).h >= 24.,
+            "explicit blank paragraph caret height {}",
+            ed.page.caret(ed.doc.cursor()).h
+        );
+        layout_parity(ed, w);
+    });
+    h.key("backspace");
+    h.apply(|ed, w, _| {
+        assert_eq!(ed.doc.cursor(), h2_end);
+        assert_eq!(ed.page.positions, baseline);
+        layout_parity(ed, w);
+    });
+
+    // Clicking anywhere in the horizontal rule band (not only the 2px stroke) focuses it in place
+    // without jumping the scroll position.
+    for dy in [3., rule_band.2 - 3.] {
+        h.click(h3_pos.0, h3_pos.1, false);
+        h.click(rule_band.0, rule_band.1 + dy, false);
+        h.apply(|ed, w, cx| {
+            assert_eq!(ed.doc.cursor(), rule_start);
+            assert_eq!(ed.doc.line(ed.doc.cursor()), rule_line);
+            assert!(
+                ed.page
+                    .rows
+                    .iter()
+                    .any(|r| r.logical == rule_line && r.projection.text == "---")
+            );
+            assert_eq!(ed.page.positions, baseline);
+            let u = ed.doc.to_utf16(rule_start);
+            let after_y = f32::from(
+                ed.bounds_for_range(u..u, Bounds::default(), w, cx)
+                    .unwrap()
+                    .origin
+                    .y,
+            );
+            assert!(
+                (after_y - rule_band.1).abs() < 1.,
+                "clicking rule jumped scroll: before={} after={after_y}",
+                rule_band.1
+            );
+            layout_parity(ed, w);
+        });
+    }
+
+    // Narrow table column keeps `effectiveStart` unbroken on one line at 856pt and 960pt.
+    h.key("cmd-up");
+    h.apply(|ed, window, _| {
+        let mut media = milktown::media::Media::default();
+        let mut engine = milktown::layout::Typesetter {
+            window,
+            doc: &ed.doc,
+            theme: &ed.theme,
+            prefs: &ed.prefs,
+            mode: ed.modes,
+            media: &mut media,
+            path: None,
+        };
+        let eff_line = ed
+            .doc
+            .index
+            .lines
+            .iter()
+            .position(|l| l.raw.contains("effectiveStart"))
+            .unwrap();
+        for width in [856., 960.] {
+            let page = engine.build(width);
+            let cells: Vec<&str> = page
+                .rows
+                .iter()
+                .filter(|r| r.logical == eff_line)
+                .map(|r| r.projection.text.as_str())
+                .collect();
+            assert_eq!(
+                cells,
+                vec!["effectiveStart", "生效起期 YYYY-MM-DD"],
+                "effectiveStart wrapped at width {width}"
+            );
+        }
+    });
+
+    // Extreme unbreakable tokens in every column still stay bounded and finite.
+    h.key("cmd-a");
+    let extreme = format!(
+        "| {} | {} |\n| --- | --- |\n| {} | {} |",
+        "A".repeat(80),
+        "B".repeat(80),
+        "x".repeat(80),
+        "y".repeat(80),
+    );
+    h.text(&extreme);
+    h.apply(|ed, w, _| {
+        layout_parity(ed, w);
+        assert!(
+            ed.page
+                .rows
+                .iter()
+                .all(|r| r.rect.w.is_finite() && r.rect.w > 0.)
+        );
+    });
+    h.pass("empty_separator_stability_rule_full_row_hit_and_table_min_content");
+    h.win = previous;
+    Ok(())
+}
+
+fn online_update_flow(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()> {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        os::unix::fs::PermissionsExt,
+        process::Command,
+        sync::atomic::{AtomicBool, Ordering},
+        thread,
+    };
+
+    struct EnvGuard;
+    impl Drop for EnvGuard {
+        fn drop(&mut self) {
+            unsafe {
+                std::env::remove_var("MILKTOWN_UPDATE_URL");
+                std::env::remove_var("MILKTOWN_UPDATE_TARGET");
+            }
+        }
+    }
+
+    let previous = h.win;
+    h.win = h.cx.open_window(size(px(900.), px(640.)), |w, cx| {
+        cx.new(|ctx| Editor::new(Start::Blank, w, ctx))
+    })?;
+    h.draw();
+
+    let work = home.join("update-test");
+    fs::create_dir_all(&work)?;
+    let make_bundle = |parent: &std::path::Path, version: &str| -> anyhow::Result<PathBuf> {
+        let app = parent.join("Milktown.app");
+        let macos = app.join("Contents/MacOS");
+        fs::create_dir_all(&macos)?;
+        let plist = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.milktown.editor</string>
+<key>CFBundleExecutable</key><string>milktown</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>{version}</string>
+</dict></plist>"#
+        );
+        fs::write(app.join("Contents/Info.plist"), plist)?;
+        let exe = macos.join("milktown");
+        fs::copy("/usr/bin/true", &exe)?;
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o755))?;
+        anyhow::ensure!(
+            Command::new("/usr/bin/codesign")
+                .args(["--sign", "-", "--timestamp=none", "--force"])
+                .arg(&app)
+                .status()?
+                .success()
+        );
+        Ok(app)
+    };
+    let src_dir = work.join("src");
+    fs::create_dir_all(&src_dir)?;
+    let built = make_bundle(&src_dir, "9.9.9")?;
+    let zip_path = work.join("Milktown-arm64.zip");
+    anyhow::ensure!(
+        Command::new("/usr/bin/ditto")
+            .args(["-c", "-k", "--keepParent"])
+            .arg(&built)
+            .arg(&zip_path)
+            .status()?
+            .success()
+    );
+    let zip_bytes = fs::read(&zip_path)?;
+    let sha = milktown::update::sha256_bytes(&zip_bytes);
+    let install_dir = work.join("install");
+    fs::create_dir_all(&install_dir)?;
+    let target_app = make_bundle(&install_dir, milktown::update::CURRENT_VERSION)?;
+
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    listener.set_nonblocking(true)?;
+    let base = format!("http://{}", listener.local_addr()?);
+    let newer_json = format!(
+        r#"{{"tag_name":"v9.9.9","name":"Milktown (v9.9.9)","draft":false,"prerelease":false,"html_url":"{base}/release","body":"- Online update test","assets":[{{"name":"Milktown-arm64.zip","size":{},"browser_download_url":"{base}/Milktown-arm64.zip"}},{{"name":"SHA256SUMS.txt","size":90,"browser_download_url":"{base}/SHA256SUMS.txt"}}]}}"#,
+        zip_bytes.len()
+    );
+    let same_json = format!(
+        r#"{{"tag_name":"v{}","name":"Milktown","draft":false,"prerelease":false,"html_url":"{base}/release","body":"","assets":[{{"name":"Milktown-arm64.zip","size":{},"browser_download_url":"{base}/Milktown-arm64.zip"}}]}}"#,
+        milktown::update::CURRENT_VERSION,
+        zip_bytes.len()
+    );
+    let sums = format!("{sha}  Milktown-arm64.zip\n");
+    let running = Arc::new(AtomicBool::new(true));
+    let srv_flag = running.clone();
+    let srv_zip = zip_bytes.clone();
+    let server = thread::spawn(move || {
+        while srv_flag.load(Ordering::Relaxed) {
+            let Ok((mut stream, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(2));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
+            let mut buf = [0; 4096];
+            let Ok(n) = stream.read(&mut buf) else {
+                continue;
+            };
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let path = req.split_whitespace().nth(1).unwrap_or_default();
+            let (ctype, body): (&str, &[u8]) = match path {
+                "/latest-same" => ("application/json", same_json.as_bytes()),
+                "/latest-new" => ("application/json", newer_json.as_bytes()),
+                "/SHA256SUMS.txt" => ("text/plain", sums.as_bytes()),
+                "/Milktown-arm64.zip" => ("application/zip", &srv_zip),
+                _ => {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    );
+                    continue;
+                }
+            };
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(body);
+        }
+    });
+    let _guard = EnvGuard;
+    let wait_dialog = |h: &mut Harness, expected: &str| {
+        for _ in 0..250 {
+            mac::call("pump", json!({"seconds": 0.02}));
+            h.apply(|ed, w, cx| ed.tick(w, cx));
+            h.draw();
+            if h.apply(|ed, _, _| ed.active_dialog().is_some_and(|(id, _)| id == expected)) {
+                return true;
+            }
+        }
+        false
+    };
+
+    unsafe {
+        std::env::set_var("MILKTOWN_UPDATE_URL", format!("{base}/latest-same"));
+        std::env::set_var("MILKTOWN_UPDATE_TARGET", &target_app);
+    }
+    h.act("check-update");
+    assert!(wait_dialog(h, "info"), "expected up-to-date info dialog");
+    h.act("accept");
+
+    unsafe {
+        std::env::set_var("MILKTOWN_UPDATE_URL", format!("{base}/latest-new"));
+    }
+    h.act("check-update");
+    assert!(
+        wait_dialog(h, "update-available"),
+        "expected update-available dialog"
+    );
+    h.act("accept");
+    assert!(
+        wait_dialog(h, "update-ready"),
+        "expected update-ready dialog after checksum + zip download + codesign verify"
+    );
+    h.act("escape");
+    assert!(h.apply(|ed, _, _| ed.active_dialog().is_none()));
+    // Re-invoking check-update while prepared reuses the verified staged update.
+    h.act("check-update");
+    assert!(
+        h.apply(|ed, _, _| ed
+            .active_dialog()
+            .is_some_and(|(id, _)| id == "update-ready")),
+        "expected cached update-ready dialog"
+    );
+    h.act("escape");
+
+    running.store(false, Ordering::Relaxed);
+    let _ = server.join();
+    h.pass("gpui_online_update_check_checksums_download_and_verify");
+    h.win = previous;
     Ok(())
 }

@@ -110,7 +110,7 @@ impl Editor {
         let h = self.screen.h;
         let custom = p.get("launch") == "Custom";
         let height = if self.category == 6 {
-            if custom { 585. } else { 552. }
+            if custom { 695. } else { 662. }
         } else {
             756.
         };
@@ -357,6 +357,32 @@ impl Pane<'_> {
             tr("Default zoom", "默认缩放"),
             &format!("{}%", p.get("zoom")),
             "zoom",
+        );
+        self.heading(b, 557., tr("Update", "更新"));
+        b.label(
+            Rect::new(
+                self.x + if p.zh() { 23. } else { 44. },
+                self.top + 546.,
+                160.,
+                24.,
+            ),
+            &format!("v{}", crate::update::CURRENT_VERSION),
+            12.,
+            self.c.muted,
+        );
+        self.check(
+            b,
+            584.,
+            tr("Check for updates automatically", "自动检查更新"),
+            "autoUpdate",
+        );
+        self.button(
+            b,
+            0.,
+            619.,
+            139.,
+            tr("Check for Updates", "检查更新"),
+            "check-update",
         );
     }
     fn appearance(&mut self, b: &mut Brush) {

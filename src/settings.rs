@@ -1268,6 +1268,22 @@ fields![
         "",
         "action"
     ),
+    (
+        6,
+        "autoUpdate",
+        "Check for updates automatically",
+        "自动检查更新",
+        "true",
+        "bool"
+    ),
+    (
+        6,
+        "check-update",
+        "Check for Updates",
+        "检查更新",
+        "",
+        "action"
+    ),
 ];
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Prefs {

@@ -177,6 +177,7 @@ static NSPasteboard *activePasteboard(void){
 static id extraAction(NSString *op,NSDictionary *a,NSWindow *w);
 #include "player.inc"
 #include "images.inc"
+#include "update.inc"
 #include "ipic.inc"
 static NSTextCheckingTypes spellingTypes(NSDictionary *a){
     return NSTextCheckingTypeSpelling | ([a[@"grammar"] boolValue] ? NSTextCheckingTypeGrammar : 0);
@@ -227,6 +228,8 @@ static id systemAction(NSString *op,NSDictionary *a,NSWindow *w){
         if(!replies[token])[abandoned addObject:token];
         [contactSelections[token] finish:nil];
         [activeImages[token] invalidateAndCancel];
+        [activeUpdates[token] invalidateAndCancel];
+        [activeUpdates removeObjectForKey:token];
         [downloadedImages removeObjectForKey:token];
         [replies removeObjectForKey:token];[bitmaps removeObjectForKey:token];return nil;
     }
@@ -427,6 +430,8 @@ static id systemAction(NSString *op,NSDictionary *a,NSWindow *w){
 static void submitExtra(NSNumber *token,NSString *op,NSDictionary *a,NSWindow *w);
 static void submit(NSNumber *token,NSString *op,NSDictionary *a,NSWindow *w){
     if([op isEqual:@"pick-contact"]){pickContact(token,a,w);return;}
+    if([op isEqual:@"http-get"]){startUpdateFetch(token,a,NO);return;}
+    if([op isEqual:@"download-file"]){startUpdateFetch(token,a,YES);return;}
     if([op isEqual:@"ipic"]){startIPic(token,a[@"paths"]);return;}
     if([op isEqual:@"spell"]){
         NSString *s=text(a[@"text"]);
