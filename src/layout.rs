@@ -2670,9 +2670,19 @@ pub struct PaintOptions<'a> {
 }
 impl Page {
     pub fn paint(&self, brush: &mut Brush, d: &Document, t: &Theme, opts: PaintOptions) {
+        self.paint_with_selection(brush, d, t, opts, d.sel.range());
+    }
+
+    pub(crate) fn paint_with_selection(
+        &self,
+        brush: &mut Brush,
+        d: &Document,
+        t: &Theme,
+        opts: PaintOptions,
+        sel: Range<usize>,
+    ) {
         let (ox, oy) = opts.offset;
         let clip = opts.area;
-        let sel = d.sel.range();
         brush.clip(clip, |b| {
             for art in &self.art {
                 let r = art.rect.slide(ox, oy);

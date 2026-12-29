@@ -23,6 +23,7 @@ pub(super) struct Comparison {
     path: Option<PathBuf>,
     rendered: PlainPane,
     source: PlainPane,
+    selection: Selection,
     scroll: f32,
     reading: Option<(usize, f32)>,
     reading_source: bool,
@@ -41,6 +42,12 @@ impl Editor {
     }
 
     pub(super) fn plain_command_enabled(&self, id: &str) -> bool {
+        if id == "copy" {
+            return self
+                .plain_compare
+                .as_ref()
+                .is_some_and(|view| !view.selection.empty());
+        }
         matches!(
             id,
             "plain-compare"
@@ -83,6 +90,7 @@ impl Editor {
             path: self.file.path.clone(),
             rendered: PlainPane::default(),
             source: PlainPane::default(),
+            selection: Selection::default(),
             scroll: 0.,
             reading: Some((pos, y)),
             reading_source: from_source,
@@ -112,6 +120,38 @@ impl Editor {
 }
 
 impl Comparison {
+    pub(super) fn contains(&self, x: f32, y: f32) -> bool {
+        self.rendered.area.contains(x, y) || self.source.area.contains(x, y)
+    }
+
+    pub(super) fn select_source(&mut self, x: f32, y: f32, extend: bool) -> bool {
+        let pane = &self.source;
+        let (x, y) = (x - pane.offset.0, y - pane.offset.1);
+        // Page::hit chooses the nearest row even in alignment space.
+        // Only the Markdown rows themselves can supply selection endpoints.
+        let rows = &pane.page.rows;
+        let i = rows.partition_point(|row| row.rect.bottom() <= y);
+        let Some(row) = rows.get(i).filter(|row| row.rect.y <= y) else {
+            return false;
+        };
+        if !extend && x < pane.page.first_x - 10. {
+            return false;
+        }
+        let pos = row.offset(x);
+        if extend {
+            self.selection.head = pos;
+        } else {
+            self.selection = Selection::caret(pos);
+        }
+        true
+    }
+
+    pub(super) fn copy(&self) {
+        if !self.selection.empty() {
+            mac::clipboard(&self.doc.slice(self.selection.range()), None);
+        }
+    }
+
     fn clamp_scroll(&mut self) {
         let height = self.rendered.page.height.max(self.source.page.height);
         self.scroll = self
@@ -124,7 +164,7 @@ impl Comparison {
     }
 
     pub(super) fn wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
-        if self.rendered.area.contains(x, y) || self.source.area.contains(x, y) {
+        if self.contains(x, y) {
             if self.rendered.area.contains(x, y) {
                 self.rendered.scroll_x -= dx;
             }
@@ -219,26 +259,31 @@ impl Comparison {
             Rect::new(mid, bar, self.source.page.first_x - 10., h),
             theme.block,
         );
-        for (pane, title) in [
-            (&mut self.rendered, prefs.tr("Preview", "排版")),
-            (&mut self.source, prefs.tr("Markdown", "原文")),
+        for (pane, title, selection) in [
+            (&mut self.rendered, prefs.tr("Preview", "排版"), 0..0),
+            (
+                &mut self.source,
+                prefs.tr("Markdown", "原文"),
+                self.selection.range(),
+            ),
         ] {
             let area = pane.area;
             b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
             pane.offset = (area.x - pane.scroll_x, area.y - self.scroll);
-            pane.page.paint(
+            pane.page.paint_with_selection(
                 b,
                 &self.doc,
                 theme,
                 PaintOptions {
                     area,
                     offset: pane.offset,
-                    is_focused: false,
+                    is_focused: !selection.is_empty(),
                     blink: false,
                     matches: &[],
                     spelling: &[],
                     field: false,
                 },
+                selection,
             );
         }
         let border = mix(theme.bg, theme.fg, 0.15);

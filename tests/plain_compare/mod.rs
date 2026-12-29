@@ -7,6 +7,7 @@ mod blocks;
 mod entry;
 mod groups;
 mod menu;
+mod selection;
 mod source;
 mod stale;
 
@@ -51,6 +52,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     blocks::run(h)?;
     anchor::run(h)?;
     source::run(h, home)?;
+    selection::run(h, home)?;
     stale::run(h, home)?;
     h.win = original;
     Ok(())
