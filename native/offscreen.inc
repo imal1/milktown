@@ -2,6 +2,9 @@
 // style queries and export jobs can use these isolated, nonpersistent surfaces.
 // A single immutable decompression is shared by Core Text/GPUI and exports.
 // The process retains the data while GPUI can be shaping or drawing a line.
+#ifdef MILKTOWN_NATIVE_COVERAGE
+#include "../tools/coverage/web.m"
+#endif
 static NSData *adventor(unsigned i){
     static NSDictionary<NSString*,NSData*> *faces;
     static dispatch_once_t once;
@@ -329,6 +332,9 @@ static NSMutableArray<MTSurface*> *idleSurfaces;
 }
 - (void)execute {
     static NSString *script;
+#ifdef MILKTOWN_NATIVE_COVERAGE
+    if(!script)script=[MTWebCoverage script];
+#endif
     if(!script)script=[NSString stringWithContentsOfURL:[resourceRoot() URLByAppendingPathComponent:@"offscreen.js"] encoding:NSUTF8StringEncoding error:NULL];
     if(!script){[self complete:nil error:@"Missing offscreen.js"];return;}
     NSMutableDictionary *args=[self.args mutableCopy];
@@ -354,6 +360,9 @@ static NSMutableArray<MTSurface*> *idleSurfaces;
     CGRect frame=CGRectMake(0,0,width,900);
     if(self.view){self.view.frame=frame;[self execute];return;}
     WKWebViewConfiguration *configuration=[WKWebViewConfiguration new];
+#ifdef MILKTOWN_NATIVE_COVERAGE
+    [configuration.userContentController addScriptMessageHandler:[MTWebCoverage new] name:@"coverage"];
+#endif
     configuration.websiteDataStore=WKWebsiteDataStore.nonPersistentDataStore;
     configuration.preferences.javaScriptCanOpenWindowsAutomatically=NO;
     if([configuration.preferences respondsToSelector:NSSelectorFromString(@"setInactiveSchedulingPolicy:")]){

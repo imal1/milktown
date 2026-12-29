@@ -9,10 +9,23 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=native");
     let obj = out.join("mac.o");
+    let mut clang = Command::new("xcrun");
+    clang.arg("clang");
+    println!("cargo:rerun-if-env-changed=MILKTOWN_NATIVE_COVERAGE");
+    if env::var("PROFILE").as_deref() == Ok("debug")
+        && env::var("MILKTOWN_NATIVE_COVERAGE").as_deref() == Ok("1")
+    {
+        clang.args([
+            "-fprofile-instr-generate",
+            "-fcoverage-mapping",
+            "-DMILKTOWN_NATIVE_COVERAGE",
+        ]);
+        println!("cargo:rerun-if-changed=tools/coverage/web.m");
+        println!("cargo:rustc-link-arg=-fprofile-instr-generate");
+    }
     assert!(
-        Command::new("xcrun")
+        clang
             .args([
-                "clang",
                 "-arch",
                 "arm64",
                 "-mmacosx-version-min=12.0",

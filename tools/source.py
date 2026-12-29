@@ -12,6 +12,7 @@ SOURCES = (
     'build.rs', 'README.md', 'assets/emoji.tsv', 'assets/*.css', 'assets/*.js',
     'assets/*.md', 'assets/resources.lock', 'docs/*.md', 'examples/**/*.rs',
     'fixtures/*.md', 'fixtures/*.css', 'fixtures/subtitles/*.vtt', 'licenses/*.txt', 'native/*.m', 'native/*.inc', 'packaging/Info.plist',
+    'tools/coverage/*.m', 'tools/coverage/*.cjs', 'tools/coverage/*.json',
     'scripts/*.sh', 'src/**/*.rs', 'tests/**/*.rs', 'tools/*.py', 'tools/*.rs', 'tools/*.sb', 'tools/*.swift', 'tools/*.m',
 )
 
