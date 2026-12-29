@@ -2,6 +2,8 @@ use milktown::{document::*, markdown::*, table::*};
 
 #[path = "editor/document.rs"]
 mod document;
+#[path = "editor/glyphs.rs"]
+mod glyphs;
 #[path = "editor/markdown.rs"]
 mod markdown;
 #[path = "parity/settings_profiles.rs"]
