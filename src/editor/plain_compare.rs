@@ -96,7 +96,7 @@ impl Editor {
         }
         let y = self.page.caret(pos).y + dy;
         let mut rendered = PlainPane::default();
-        rendered.media.snapshot_images = true;
+        rendered.media.snapshot_images(&self.media);
         self.plain_compare = Some(Box::new(Comparison {
             doc: self.doc.read_only_snapshot(),
             path: self.file.path.clone(),
@@ -127,6 +127,7 @@ impl Editor {
             // A reload rebuilds the index even when the source is identical.
             let current = view.doc.index.generation == self.doc.index.generation
                 || (view.path == self.file.path && view.doc.snapshot() == self.doc.snapshot());
+            self.media.resuming_writer = current;
             if !current {
                 self.notify(self.tr(
                     "Document changed. Editing position updated.",
