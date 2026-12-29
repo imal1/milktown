@@ -533,6 +533,7 @@ impl Editor {
                     w.start_window_move()
                 }
             } else if e.button == MouseButton::Left && view.select_source(x, y, false) {
+                view.hover(None);
                 self.drag = Some("plain-select".into());
             }
             return;
@@ -821,7 +822,9 @@ impl Editor {
             && let Some(view) = self.plain_compare.as_mut()
         {
             self.mouse = (x, y);
-            if self.drag.as_deref() == Some("plain-select") && view.select_source(x, y, true) {
+            if self.drag.as_deref() == Some("plain-select") && view.select_source(x, y, true)
+                || view.hover(Some((x, y)))
+            {
                 cx.notify();
             }
             return;
@@ -895,7 +898,9 @@ impl Editor {
             && self.overlay.dialog.is_none()
             && let Some(view) = self.plain_compare.as_mut()
         {
-            view.select_source(e.position.x.into(), e.position.y.into(), true);
+            let (x, y) = (e.position.x.into(), e.position.y.into());
+            view.select_source(x, y, true);
+            view.hover(Some((x, y)));
             cx.notify();
             return;
         }
