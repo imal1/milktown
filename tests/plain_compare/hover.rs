@@ -81,30 +81,31 @@ pub(super) fn run(h: &mut Harness) -> anyhow::Result<()> {
         assert!(row(6).bottom() < row(7).y);
         (row(6).bottom() + row(7).y) / 2.
     });
-    move_to(h, 700., gap);
-    check_pair(h, 0..0)?;
     move_to(h, 200., gap);
     check_pair(h, 1..7)?;
     move_to(h, 180., 18.);
     check_pair(h, 0..0)?;
     let (x, y) = row_point(h, true, 3);
-    h.click(x, y, false);
-    check_pair(h, 1..7)?;
     // macOS can deliver only an exit at the edge, without a final move.
-    h.cx.update_window(h.win.into(), |_, w, cx| {
-        w.dispatch_event(
-            PlatformInput::MouseExited(gpui::MouseExitEvent {
-                position: point(px(960.), px(y)),
-                ..Default::default()
-            }),
-            cx,
-        )
-    })
-    .unwrap();
-    h.draw();
-    check_pair(h, 0..0)?;
-    scroll(h, x, y, 8.);
-    check_pair(h, 0..0)?;
+    // Leaving from a gap must also stop later momentum events from lighting a block.
+    for (click_x, click_y, expected) in [(x, y, 1..7), (700., gap, 0..0)] {
+        h.click(click_x, click_y, false);
+        check_pair(h, expected)?;
+        h.cx.update_window(h.win.into(), |_, w, cx| {
+            w.dispatch_event(
+                PlatformInput::MouseExited(gpui::MouseExitEvent {
+                    position: point(px(960.), px(click_y)),
+                    ..Default::default()
+                }),
+                cx,
+            )
+        })
+        .unwrap();
+        h.draw();
+        check_pair(h, 0..0)?;
+        scroll(h, x, y, 8.);
+        check_pair(h, 0..0)?;
+    }
     h.key("escape");
     assert_eq!(h.source(), text);
     h.pass("plain_compare_hover_pairs_whole_lists_quotes_and_only_the_current_paragraph");
