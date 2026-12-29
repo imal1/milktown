@@ -125,13 +125,19 @@ impl Comparison {
 
     pub(super) fn select_source(&mut self, x: f32, y: f32, extend: bool) -> bool {
         let pane = &self.source;
-        let (x, y) = (x - pane.offset.0, y - pane.offset.1);
-        // Page::hit chooses the nearest row even in alignment space.
-        // Only the Markdown rows themselves can supply selection endpoints.
+        // Drag scrolling may have advanced since the last paint.
+        let x = x - pane.offset.0;
+        let y = (y - pane.area.y).clamp(0., pane.area.h.max(0.)) + self.scroll;
+        // Unlike Page::hit, never start a selection in alignment space.
         let rows = &pane.page.rows;
         let i = rows.partition_point(|row| row.rect.bottom() <= y);
         let Some(row) = rows.get(i).filter(|row| row.rect.y <= y) else {
-            return false;
+            // A drag across padding ends at the block boundary, including
+            // its actual line ending. The padding has no columns of its own.
+            if extend {
+                self.selection.head = rows.get(i).map_or(self.doc.len(), |row| row.range().start);
+            }
+            return extend;
         };
         if !extend && x < pane.page.first_x - 10. {
             return false;
@@ -158,15 +164,30 @@ impl Comparison {
             .clamp(0., (height - self.rendered.area.h).max(0.));
     }
 
+    fn scroll_by(&mut self, delta: f32, source: bool) -> bool {
+        let old = self.scroll;
+        self.scroll += delta;
+        self.clamp_scroll();
+        if self.scroll != old {
+            self.reading = None;
+            self.reading_source = source;
+        }
+        self.scroll != old
+    }
+
+    pub(super) fn scroll_selection(
+        &mut self,
+        pointer: Point<Pixels>,
+        vertical: impl FnOnce(f32, Rect) -> f32,
+    ) -> bool {
+        let y = pointer.y.into();
+        self.scroll_by(vertical(y, self.source.area), true)
+            && self.select_source(pointer.x.into(), y, true)
+    }
+
     pub(super) fn wheel(&mut self, x: f32, y: f32, dy: f32) {
         if self.contains(x, y) {
-            let old = self.scroll;
-            self.scroll -= dy;
-            self.clamp_scroll();
-            if self.scroll != old {
-                self.reading = None;
-                self.reading_source = self.source.area.contains(x, y);
-            }
+            self.scroll_by(-dy, self.source.area.contains(x, y));
         }
     }
 

@@ -3,6 +3,7 @@ use std::path::Path;
 
 mod alignment;
 mod anchor;
+mod cross_selection;
 mod entry;
 mod groups;
 mod menu;
@@ -51,6 +52,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     anchor::run(h)?;
     source::run(h, home)?;
     selection::run(h, home)?;
+    cross_selection::run(h, home)?;
     stale::run(h, home)?;
     h.win = original;
     Ok(())

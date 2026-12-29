@@ -782,16 +782,27 @@ impl Editor {
         if self.field.is_some()
             || !matches!(
                 self.drag.as_deref(),
-                Some("select" | "select-word" | "select-line" | "drag-text")
+                Some("select" | "select-word" | "select-line" | "drag-text" | "plain-select")
             )
         {
             return;
         }
         let limit =
             |x: f32, min: f32, max: f32| (x - x.clamp(min, max.max(min))).clamp(-100., 100.) * 0.46;
+        let vertical = |y, area: Rect| limit(y, area.y + 12., area.bottom() - 12.);
+        if self.drag.as_deref() == Some("plain-select") {
+            // The window still tracks the pointer outside the editor's hitbox.
+            if self.overlay.dialog.is_none()
+                && let Some(view) = self.plain_compare.as_mut()
+                && view.scroll_selection(w.mouse_position(), vertical)
+            {
+                cx.notify();
+            }
+            return;
+        }
         let (x, y) = self.mouse;
         let last = (self.scroll, self.scroll_x);
-        self.scroll += limit(y, self.view.y + 12., self.view.bottom() - 12.);
+        self.scroll += vertical(y, self.view);
         self.scroll_x += limit(x, self.view.x + 8., self.view.right() - 8.);
         self.clamp_scroll();
         if last != (self.scroll, self.scroll_x) {
@@ -879,6 +890,15 @@ impl Editor {
     }
     pub(super) fn mouse_up(&mut self, e: &MouseUpEvent, w: &mut Window, cx: &mut Context<Self>) {
         let drag = self.drag.take();
+        // GPUI still delivers the release when the last move missed the window.
+        if drag.as_deref() == Some("plain-select")
+            && self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_mut()
+        {
+            view.select_source(e.position.x.into(), e.position.y.into(), true);
+            cx.notify();
+            return;
+        }
         if let Some(id) = drag.as_deref().filter(|id| id.starts_with("side:")) {
             let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
             if !cx.has_active_drag()
