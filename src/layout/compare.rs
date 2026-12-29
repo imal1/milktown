@@ -14,22 +14,49 @@ impl Typesetter<'_> {
     }
 }
 
+/// Actual page-space extents of one pair, excluding alignment space.
+pub(crate) struct MarkdownPair {
+    pub rendered: Range<f32>,
+    pub source: Range<f32>,
+}
+
 // The two pages are already shaped at their own widths. Move whole runs of
 // source lines, preserving wrapping, internal spacing and source offsets.
 impl Page {
-    pub(crate) fn align_markdown(&mut self, source: &mut Page, index: &Index) {
+    pub(crate) fn align_markdown(
+        &mut self,
+        source: &mut Page,
+        index: &Index,
+        stacked: bool,
+    ) -> Vec<MarkdownPair> {
+        let mut pairs = Vec::new();
         let mut y = self.positions[0].max(source.positions[0]);
         let mut start = 0;
         while start < index.lines.len() {
             let end = self.markdown_end(index, start);
-            let (top, bottom) = self.place_block(start..end, y);
-            // Headings may have a theme-specific margin above their first row.
-            let (_, source_bottom) = source.place_block(start..end, top);
-            y = bottom.max(source_bottom);
+            let (rendered, bottom) = self.place_block(start..end, y);
+            // Leave a small gap within a pair and more between pairs.
+            // Side by side, skip the margin above the first heading row.
+            let source_y = if stacked {
+                bottom.max(rendered.end) + 4.
+            } else {
+                rendered.start
+            };
+            let (markdown, source_bottom) = source.place_block(start..end, source_y);
+            pairs.push(MarkdownPair {
+                rendered,
+                source: markdown,
+            });
+            y = if stacked {
+                source_bottom + 8.
+            } else {
+                bottom.max(source_bottom)
+            };
             start = end;
         }
         self.height += y - self.flow.offsets[start].2;
         source.height += y - source.flow.offsets[start].2;
+        pairs
     }
 
     fn markdown_end(&self, index: &Index, start: usize) -> usize {
@@ -72,7 +99,9 @@ impl Page {
         end
     }
 
-    fn place_block(&mut self, lines: Range<usize>, y: f32) -> (f32, f32) {
+    // Keep the painted bounds separate from the space reserved by the
+    // typesetter. A collapsed blank line reserves space but paints nothing.
+    fn place_block(&mut self, lines: Range<usize>, y: f32) -> (Range<f32>, f32) {
         let (row, art, old_y) = self.flow.offsets[lines.start];
         let (end_row, end_art, bottom) = self.flow.offsets[lines.end];
         let dy = y - old_y;
@@ -81,14 +110,17 @@ impl Page {
         for pos in &mut self.positions[lines] {
             *pos += dy;
         }
+        let mut painted_end = y;
         for row in &mut *rows {
             row.rect.y += dy;
             if let Some(cell) = &mut row.cell {
                 cell.y += dy;
             }
+            painted_end = painted_end.max(row.cell.unwrap_or(row.rect).bottom());
         }
         for art in &mut *pictures {
             art.rect.y += dy;
+            painted_end = painted_end.max(art.rect.bottom());
         }
         let top = rows
             .first()
@@ -98,6 +130,6 @@ impl Page {
             .chain(pictures.first().map(|art| art.rect.y))
             .reduce(f32::min)
             .unwrap_or(y);
-        (top, bottom + dy)
+        (top..painted_end, bottom + dy)
     }
 }
