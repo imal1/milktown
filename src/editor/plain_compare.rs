@@ -59,7 +59,7 @@ impl Editor {
             .any(|item| item.id == id)
     }
 
-    pub(super) fn open_plain_compare(&mut self) {
+    pub(super) fn open_plain_compare(&mut self, from_source: bool) {
         self.doc.unmark();
         self.stop_quick();
         self.field = None;
@@ -84,7 +84,7 @@ impl Editor {
             source: PlainPane::default(),
             scroll: 0.,
             reading: Some((pos, y)),
-            reading_source: false,
+            reading_source: from_source,
         }));
     }
 

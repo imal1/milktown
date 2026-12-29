@@ -130,5 +130,60 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     assert_eq!(h.source(), "# 今日");
     assert_eq!(fs::read_to_string(path)?, "# 今日");
     h.pass("plain_compare_version_preview_and_editable_source_never_overlap");
+
+    let part = "long/".repeat(720);
+    let link = format!("[纸鸢](https://example.org/{part}target/{part})");
+    let middle = link.find("target").unwrap();
+    open(h, Start::Text(link.clone()))?;
+    h.key("cmd-/");
+    let top = h.apply(|ed, _, _| ed.page.row_at(middle).unwrap().range().start);
+    let line_y = |h: &mut Harness, at: usize| {
+        h.apply(|ed, w, cx| {
+            let pos = ed.doc.to_utf16(at);
+            let bounds = ed
+                .bounds_for_range(pos..pos, Bounds::default(), w, cx)
+                .unwrap();
+            f32::from(bounds.origin.y)
+        })
+    };
+    let dy = line_y(h, top) - 28.;
+    scroll(h, 450., 250., dy);
+    assert!(
+        (line_y(h, top) - 28.).abs() < 0.1,
+        "top source row {}",
+        line_y(h, top)
+    );
+    assert!(line_y(h, 0) < 0.);
+    h.act(entry.id);
+    h.apply(|ed, _, _| {
+        let (_, source) = ed.plain_pages().unwrap();
+        let rect = source.screen(source.page.caret(top));
+        assert!((rect.y - 28.).abs() < 0.1, "expected y=28, got {}", rect.y);
+        assert!(rect.intersects(source.area));
+    });
+    h.key("cmd-alt-/");
+    h.text("前");
+    assert_eq!(h.source(), format!("前{link}"));
+    h.pass("plain_compare_from_source_preserves_top_url_line_with_offscreen_caret");
+
+    open(h, Start::Text(link.clone()))?;
+    h.key("cmd-/");
+    h.act(&format!("goto:{middle}"));
+    let y = line_y(h, middle);
+    assert!((30.0..700.0).contains(&y));
+    h.key("cmd-alt-/");
+    for width in [960., 1220., 850., 1100.] {
+        resize(h, width);
+        h.apply(|ed, _, _| {
+            let (_, source) = ed.plain_pages().unwrap();
+            let rect = source.screen(source.page.caret(middle));
+            assert!((rect.y - y).abs() < 0.1, "expected y={y}, got {}", rect.y);
+            assert!(rect.intersects(source.area));
+        });
+    }
+    h.key("escape");
+    h.text("new-");
+    assert_eq!(h.source(), link.replace("target", "new-target"));
+    h.pass("plain_compare_from_source_keeps_wrapped_url_caret_in_the_markdown_pane");
     Ok(())
 }

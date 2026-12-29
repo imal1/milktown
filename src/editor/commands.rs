@@ -1892,10 +1892,11 @@ impl Editor {
                 mac::invoke(Some(w), "cmd", json!({"cmd":id}));
             }
             "plain-compare" => {
-                if self.modes.source {
+                let from_source = self.modes.source;
+                if from_source {
                     self.command("source", w, cx);
                 }
-                self.open_plain_compare();
+                self.open_plain_compare(from_source);
             }
             "source" => {
                 self.anchor_scroll();
