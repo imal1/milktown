@@ -56,7 +56,7 @@ impl Page {
         };
         let first = delimiter(&index.lines[start]);
         let mut end = start + 1;
-        for n in end..index.lines.len() {
+        for n in start + 1..index.lines.len() {
             let line = &index.lines[n];
             let marker = &self.flow.list_markers[n];
             if line.kind == Kind::Item && marker.level == 0 && delimiter(line) != first {
