@@ -10,6 +10,7 @@ mod groups;
 mod menu;
 mod selection;
 mod source;
+mod source_jump;
 mod stale;
 
 fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
@@ -56,6 +57,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
     stale::run(h, home)?;
+    source_jump::run(h, home)?;
     h.win = original;
     Ok(())
 }

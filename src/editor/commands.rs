@@ -825,6 +825,11 @@ impl Editor {
                 view.copy();
                 return true;
             }
+            if id == "source" {
+                self.close_plain_compare(w);
+                // Let the normal source toggle keep the live document's selection.
+                return false;
+            }
             if matches!(id, "plain-compare" | "escape") {
                 if self.close_plain_compare(w) {
                     // The writing page still has its pre-comparison width.
