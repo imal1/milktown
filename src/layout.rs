@@ -1,4 +1,5 @@
 mod caret;
+mod compare;
 mod inline;
 use crate::{
     document::Document,

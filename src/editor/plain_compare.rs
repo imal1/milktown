@@ -7,6 +7,14 @@ pub struct PlainPane {
     pub page: Page,
     pub area: Rect,
     media: Media,
+    offset: (f32, f32),
+}
+
+impl PlainPane {
+    /// Convert a page rectangle to its painted position in the window.
+    pub fn screen(&self, rect: Rect) -> Rect {
+        rect.slide(self.offset.0, self.offset.1)
+    }
 }
 
 pub(super) struct Comparison {
@@ -14,6 +22,7 @@ pub(super) struct Comparison {
     path: Option<PathBuf>,
     rendered: PlainPane,
     source: PlainPane,
+    scroll: f32,
 }
 
 impl Editor {
@@ -64,6 +73,7 @@ impl Editor {
             path: self.file.path.clone(),
             rendered: PlainPane::default(),
             source: PlainPane::default(),
+            scroll: 0.,
         }));
     }
 
@@ -79,6 +89,20 @@ impl Editor {
 }
 
 impl Comparison {
+    fn clamp_scroll(&mut self) {
+        let height = self.rendered.page.height.max(self.source.page.height);
+        self.scroll = self
+            .scroll
+            .clamp(0., (height - self.rendered.area.h).max(0.));
+    }
+
+    pub(super) fn wheel(&mut self, x: f32, y: f32, dy: f32) {
+        if self.rendered.area.contains(x, y) || self.source.area.contains(x, y) {
+            self.scroll -= dy;
+            self.clamp_scroll();
+        }
+    }
+
     pub(super) fn draw(
         &mut self,
         b: &mut Brush,
@@ -95,36 +119,57 @@ impl Comparison {
         self.rendered.area = Rect::new(0., bar, mid, h);
         self.source.area = Rect::new(mid, bar, screen.w - mid, h);
         b.fill(Rect::new(mid, bar, 47., h), theme.block);
-        for (source, pane, title) in [
-            (false, &mut self.rendered, prefs.tr("Preview", "排版")),
-            (true, &mut self.source, prefs.tr("Markdown", "原文")),
+        let mut preview = Typesetter {
+            window: b.w,
+            doc: &self.doc,
+            theme,
+            prefs: &prefs,
+            mode: Modes {
+                zoom,
+                ..Modes::default()
+            },
+            media: &mut self.rendered.media,
+            path: self.path.as_deref(),
+        };
+        let mut markdown = Typesetter {
+            mode: Modes {
+                source: true,
+                ..preview.mode
+            },
+            media: &mut self.source.media,
+            ..preview
+        };
+        // Position only fresh pages, even when a resize changes just one width.
+        if !self
+            .rendered
+            .page
+            .matches_layout(&preview, self.rendered.area.w)
+            || !self
+                .source
+                .page
+                .matches_layout(&markdown, self.source.area.w)
+        {
+            self.rendered.page = preview.build(self.rendered.area.w);
+            self.source.page = markdown.build(self.source.area.w);
+            self.rendered
+                .page
+                .align_markdown(&mut self.source.page, &self.doc.index);
+        }
+        self.clamp_scroll();
+        for (pane, title) in [
+            (&mut self.rendered, prefs.tr("Preview", "排版")),
+            (&mut self.source, prefs.tr("Markdown", "原文")),
         ] {
             let area = pane.area;
             b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
-            let mut engine = Typesetter {
-                window: b.w,
-                doc: &self.doc,
-                theme,
-                prefs: &prefs,
-                mode: Modes {
-                    source,
-                    zoom,
-                    ..Modes::default()
-                },
-                media: &mut pane.media,
-                path: self.path.as_deref(),
-            };
-            // The text is frozen. Reuse both pages for ordinary redraws.
-            if !pane.page.matches_layout(&engine, area.w) {
-                pane.page = engine.build(area.w);
-            }
+            pane.offset = (area.x, area.y - self.scroll);
             pane.page.paint(
                 b,
                 &self.doc,
                 theme,
                 PaintOptions {
                     area,
-                    offset: (area.x, area.y),
+                    offset: pane.offset,
                     is_focused: false,
                     blink: false,
                     matches: &[],

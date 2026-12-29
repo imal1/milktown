@@ -93,6 +93,20 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
         doc.update(app, |_, w, _| try_share(w))? == true,
         "missing text share picker"
     );
+    // No providers are installed in this isolated process. An unavailable
+    // service or a dismissed sharing picker must preserve the selected text.
+    let selected = doc.update(app, |ed, _, _| ed.doc.selected())?;
+    for action in [
+        "share-selection".to_owned(),
+        format!("run-service:{generation}:0"),
+        format!("run-service:device:{generation}:0"),
+    ] {
+        doc.update(app, |ed, w, cx| ed.command(&action, w, cx))?;
+        ensure!(
+            doc.update(app, |ed, _, _| ed.doc.selected())? == selected,
+            "unavailable {action} lost the selection"
+        );
+    }
     doc.update(app, |ed, w, cx| ed.command("top-doc", w, cx))?;
     settle(app).await;
     ensure!(
@@ -105,6 +119,15 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
             "stale service context"
         );
     }
+    doc.update(app, |ed, w, cx| {
+        ed.command(&format!("run-service:{generation}:0"), w, cx);
+        ed.command("share-selection", w, cx);
+    })?;
+    ensure!(
+        doc.update(app, |ed, _, _| ed.doc.selected().is_empty()
+            && ed.doc.source() == selected)?,
+        "stale service request changed the document"
+    );
     pass("appkit_context_services_and_devices_reject_stale_generations");
     pass("appkit_selection_context_service_validation_and_share_without_transmitting");
     let start = doc.update(app, |ed, _, _| {
@@ -314,6 +337,7 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
     doc.update(app, |ed, w, cx| ed.command("undo", w, cx))?;
     pass("touch_bar_constructs_group_and_edits_selection");
     for (fixture, expected) in [
+        ("\n\n> 引用", "text"),
         ("\n\n- 配料", "list"),
         ("\n\n```rs\nlet n=4;\n```", "code"),
         ("\n\n| A | B |\n|---|---|\n| 1 | 2 |", "table"),

@@ -24,7 +24,11 @@ with tempfile.TemporaryDirectory(prefix="milktown-gpui-") as tmp:
         if not (home/item).exists():raise SystemExit("Missing session output "+item)
     env["MILKTOWN_TEST_RELAUNCH"]="1"
     # Argument-domain overrides live only in this process. Never write defaults.
-    keys='{"Heading 2"="@~j"; "Superscript"="@~y";}'
+    # NSUpArrowFunctionKey through NSRightArrowFunctionKey, and NSF10FunctionKey.
+    keys=('{"Heading 2"="@~j"; "Superscript"="@~y"; '
+          '"Heading 3"="@~\uf700"; "Heading 4"="@~\uf701"; '
+          '"Heading 5"="@~\uf702"; "Heading 6"="@~\uf703"; '
+          '"Subscript"="@~\uf70d";}')
     subprocess.run(["/usr/bin/sandbox-exec","-f",project/"tools/offline.sb",bin,
                     "-NSUserKeyEquivalents",keys],
                    cwd=tmp,env=env,timeout=35,check=True)

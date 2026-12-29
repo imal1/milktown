@@ -21,6 +21,9 @@ use std::{
 mod inline;
 mod plain_compare;
 
+#[path = "parity/mod.rs"]
+mod parity;
+
 struct Harness {
     cx: HeadlessAppContext,
     win: WindowHandle<Editor>,
@@ -200,6 +203,7 @@ fn main() -> anyhow::Result<()> {
     let mut h = Harness::new();
     plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
+    parity::run(&mut h, &home)?;
     assert_eq!(mac::call("services-install", json!({})), true);
     mac::call("copy", json!({"text":"# 来自服务 🍃"}));
     assert_eq!(
