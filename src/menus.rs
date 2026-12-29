@@ -1457,6 +1457,7 @@ pub fn keys(cx: &mut App) {
             ("enter", "enter"),
             ("shift-enter", "soft"),
             ("escape", "escape"),
+            ("cmd-alt-/", "plain-compare"),
             ("tab", "tab"),
             ("shift-tab", "backtab"),
             ("cmd-ctrl-f", "fullscreen"),
