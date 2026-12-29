@@ -524,17 +524,16 @@ impl Editor {
         w.focus(&self.focus, cx);
         cx.notify();
         if self.overlay.dialog.is_none()
-            && let Some((preview, source)) = self.plain_pages()
+            && let Some(view) = self.plain_compare.as_mut()
         {
-            if !preview.area.contains(x, y)
-                && !source.area.contains(x, y)
-                && e.button == MouseButton::Left
-            {
+            if e.button == MouseButton::Left && !view.contains(x, y) {
                 if e.click_count == 2 {
                     w.zoom_window()
                 } else {
                     w.start_window_move()
                 }
+            } else if e.button == MouseButton::Left && view.select_source(x, y, false) {
+                self.drag = Some("plain-select".into());
             }
             return;
         }
@@ -807,8 +806,13 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
-        if self.comparing() {
+        if self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_mut()
+        {
             self.mouse = (x, y);
+            if self.drag.as_deref() == Some("plain-select") && view.select_source(x, y, true) {
+                cx.notify();
+            }
             return;
         }
         let top = self.mouse.1 < 41.;

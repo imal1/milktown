@@ -818,7 +818,13 @@ impl Editor {
         }
     }
     fn navigation(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.comparing() {
+        if self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_ref()
+        {
+            if id == "copy" {
+                view.copy();
+                return true;
+            }
             if matches!(id, "plain-compare" | "escape") {
                 if self.close_plain_compare(w) {
                     // The writing page still has its pre-comparison width.
