@@ -7,6 +7,7 @@ mod blocks;
 mod cross_selection;
 mod entry;
 mod groups;
+mod hover;
 mod menu;
 mod narrow;
 mod selection;
@@ -56,6 +57,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     blocks::run(h)?;
     anchor::run(h)?;
     narrow::run(h)?;
+    hover::run(h)?;
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
