@@ -27,6 +27,12 @@ fn drag_to(h: &mut Harness, from: Point<Pixels>, to: Point<Pixels>, ticks: usize
         h.apply(|ed, w, cx| ed.tick(w, cx));
         h.draw();
     }
+    if ticks > 0 {
+        assert!(
+            h.apply(|ed, _, _| !ed.disabled("copy")),
+            "no selection while held"
+        );
+    }
     h.cx.update_window(h.win.into(), |_, w, cx| {
         w.dispatch_event(
             PlatformInput::MouseUp(MouseUpEvent {
@@ -66,12 +72,16 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
         assert_eq!(mac::call("paste", json!({}))["text"], expected);
     }
     h.pass("plain_compare_drag_into_alignment_space_stops_between_blocks_both_ways");
-    mac::clipboard("保留", None);
-    drag_to(h, first, point(first.x, px(740.)), 0);
-    h.key("cmd-c");
-    assert_eq!(mac::call("paste", json!({}))["text"], text);
-    h.click(f32::from(first.x), f32::from(first.y), false);
-    assert!(h.apply(|ed, _, _| ed.disabled("copy")));
+    // A short document cannot scroll. The selection should still extend
+    // while held outside the window, and also on a release before any tick.
+    for ticks in [0, 1] {
+        mac::clipboard("保留", None);
+        drag_to(h, first, point(first.x, px(740.)), ticks);
+        h.key("cmd-c");
+        assert_eq!(mac::call("paste", json!({}))["text"], text);
+        h.click(f32::from(first.x), f32::from(first.y), false);
+        assert!(h.apply(|ed, _, _| ed.disabled("copy")));
+    }
     h.key("escape");
     assert_eq!(h.source(), text);
     h.pass("plain_compare_fast_drag_released_outside_window_stops_at_document_end");

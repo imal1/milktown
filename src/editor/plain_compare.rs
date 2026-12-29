@@ -186,8 +186,11 @@ impl Comparison {
         vertical: impl FnOnce(f32, Rect) -> f32,
     ) -> bool {
         let y = pointer.y.into();
-        self.scroll_by(vertical(y, self.source.area), true)
-            && self.select_source(pointer.x.into(), y, true)
+        let scrolled = self.scroll_by(vertical(y, self.source.area), true);
+        // The pointer can leave the window even when the page already fits.
+        let previous = self.selection.head;
+        self.select_source(pointer.x.into(), y, true);
+        scrolled || self.selection.head != previous
     }
 
     pub(super) fn wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
