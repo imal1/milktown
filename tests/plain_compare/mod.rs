@@ -3,6 +3,8 @@ use std::path::Path;
 
 mod alignment;
 mod anchor;
+mod appearance;
+mod autosave;
 mod blocks;
 mod cross_selection;
 mod diagrams;
@@ -14,6 +16,8 @@ mod images;
 mod jump;
 mod menu;
 mod narrow;
+mod network;
+mod recovery;
 mod selection;
 mod selection_jump;
 mod source;
@@ -54,8 +58,10 @@ fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
 
 pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
+    recovery::run(h, home)?;
     entry::run(h, home)?;
     menu::run(h, home)?;
+    appearance::run(h, home)?;
     alignment::run(h, home)?;
     groups::run(h)?;
     blocks::run(h)?;
@@ -67,11 +73,26 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
+    autosave::run(h, home)?;
     stale::run(h, home)?;
     source_jump::run(h, home)?;
     selection_jump::run(h, home)?;
     jump::run(h, home)?;
     hidden::run(h, home)?;
+    h.win = original;
+    Ok(())
+}
+
+// This case shares the loopback server with the editor's remote image tests.
+pub(super) fn remote_images(
+    h: &mut Harness,
+    home: &Path,
+    base: &str,
+    requests: &std::sync::atomic::AtomicUsize,
+    release: &std::sync::mpsc::Sender<()>,
+) -> anyhow::Result<()> {
+    let original = h.win;
+    network::run(h, home, base, requests, release)?;
     h.win = original;
     Ok(())
 }
