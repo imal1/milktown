@@ -77,14 +77,25 @@ impl Editor {
         }));
     }
 
-    pub(super) fn close_plain_compare(&mut self, w: &mut Window) {
-        if let Some(mut view) = self.plain_compare.take() {
+    /// Return true only when a position from the comparison is still valid.
+    pub(super) fn close_plain_compare(&mut self, w: &mut Window) -> bool {
+        self.plain_compare.take().is_some_and(|mut view| {
             for pane in [&mut view.rendered, &mut view.source] {
                 pane.media.clear();
                 pane.media.tick(w);
             }
             self.reset_blink();
-        }
+            // A reload rebuilds the index even when the source is identical.
+            let current = view.doc.index.generation == self.doc.index.generation
+                || (view.path == self.file.path && view.doc.snapshot() == self.doc.snapshot());
+            if !current {
+                self.notify(self.tr(
+                    "Document changed. Editing position updated.",
+                    "文稿已更改，编辑位置已更新。",
+                ));
+            }
+            current
+        })
     }
 }
 

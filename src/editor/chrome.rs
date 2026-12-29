@@ -43,6 +43,10 @@ impl Editor {
         b.center(r, s, 13., fg);
         self.hit(r, id)
     }
+    /// Message currently shown at the bottom of the window.
+    pub fn visible_notice(&self) -> Option<&str> {
+        self.notice.as_ref().map(|(text, _)| text.as_str())
+    }
     pub(super) fn draw(&mut self, screen: Rect, b: &mut Brush) {
         self.screen = screen;
         self.hits.clear();
@@ -222,7 +226,7 @@ impl Editor {
             );
             b.label(Rect::new(x + 8., y, width - 16., r.h), text, 12., t.fg)
         }
-        if let Some((text, _)) = &self.notice {
+        if let Some(text) = self.visible_notice() {
             let width =
                 (text.chars().count() as f32 * 11. + 35.).clamp(150., (screen.w - 32.).max(150.));
             let r = Rect::new((screen.w - width) / 2., screen.h - 98., width, 33.);
