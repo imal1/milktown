@@ -36,7 +36,10 @@ def read_lcov(report, product):
             if not 1 <= number <= product[path] or count < 0:
                 raise SystemExit(f'Invalid execution record at {path}:{number}')
             counts[number] = max(counts.get(number, 0), count)
-    if not any(any(counts.values()) for counts in files.values()):
+    if report.name == 'native-map.lcov':
+        if not any(files.values()):
+            raise SystemExit('Missing native product line map')
+    elif not any(any(counts.values()) for counts in files.values()):
         raise SystemExit(f'No product execution in {report.name}')
     return files
 
@@ -44,8 +47,14 @@ def read_lcov(report, product):
 def main(directory):
     files = {}
     product = product_files()
-    for language in ('rust', 'native', 'web'):
+    for language in ('rust', 'web'):
         files.update(read_lcov(directory / f'{language}.lcov', product))
+    # The map comes from a build without the test-only WKWebView hook.
+    # Hits must come from real execution, never from the map's zero counts.
+    native = read_lcov(directory / 'native.lcov', product)
+    for path, lines in read_lcov(directory / 'native-map.lcov', product).items():
+        if path in native:
+            files[path] = {number: native[path].get(number, 0) for number in lines}
     for path in sorted(product):
         if not files.get(path):
             raise SystemExit(f'Missing coverage for {path}')

@@ -10,7 +10,7 @@ export MILKTOWN_PANDOC="${MILKTOWN_PANDOC:-$(command -v pandoc || true)}"
 out="${BB_THREAD_STORAGE:-$PWD/target/checks}/coverage"
 mkdir -p target "$out"
 out="$(cd "$out" && pwd -P)"
-rm -f "$out"/{rust,tests,native,web}.lcov "$out"/{lcov.info,missing.json,summary.txt}
+rm -f "$out"/{rust,tests,native,native-map,web}.lcov "$out"/{lcov.info,missing.json,summary.txt}
 scratch="$(mktemp -d "$PWD/target/coverage.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 python3 tools/test_coverage.py
@@ -33,6 +33,13 @@ mkdir -p "$web/counts"
 cp tools/coverage/{package.json,package-lock.json,web.cjs} "$web/"
 npm ci --prefix "$web" --ignore-scripts --no-audit --no-fund
 node "$web/web.cjs" instrument "$web"
+
+# Build the native line map without MILKTOWN_NATIVE_COVERAGE. Clang also
+# counts preprocessor directives inside methods when the test hook is enabled.
+xcrun clang -arch arm64 -mmacosx-version-min=12.0 -Werror=unguarded-availability \
+    -fobjc-arc -fblocks -Os -fvisibility=hidden -fprofile-instr-generate -fcoverage-mapping \
+    -c native/mac.m -o "$scratch/native-map.o"
+"$llvm/llvm-cov" export --empty-profile -format=lcov "$scratch/native-map.o" >"$out/native-map.lcov"
 
 run_suites() {
     export BB_THREAD_STORAGE="$scratch/$1"

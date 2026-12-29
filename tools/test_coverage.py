@@ -23,6 +23,9 @@ class CoverageGate(unittest.TestCase):
         path.write_text('line\n' * len(hits))
         lines = ''.join(f'DA:{n},{count}\n' for n, count in enumerate(hits, 1))
         (self.reports / report).write_text(f'SF:{path}\n{lines}end_of_record\n')
+        if report == 'native.lcov':
+            baseline = ''.join(f'DA:{n},0\n' for n in range(1, len(hits) + 1))
+            (self.reports / 'native-map.lcov').write_text(f'SF:{path}\n{baseline}end_of_record\n')
 
     def run_gate(self):
         tool = Path(__file__).resolve().with_name('coverage.py')
@@ -105,6 +108,15 @@ class CoverageGate(unittest.TestCase):
         result = self.run_gate()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('src/editor/plain_compare.rs:2', result.stdout)
+
+    def test_native_coverage_hooks_do_not_count_as_product_execution(self):
+        self.sample('rust.lcov', 'src/editor/plain_compare.rs', [1])
+        self.sample('native.lcov', 'native/mac.m', [1, 1, 1])
+        self.sample('web.lcov', 'assets/offscreen.js', [1])
+        (self.reports / 'native-map.lcov').write_text('SF:native/mac.m\nDA:1,0\nend_of_record\n')
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('product: 3/3', result.stdout)
 
     def test_exactly_98_percent_passes(self):
         self.sample('rust.lcov', 'src/editor/plain_compare.rs', [1] * 47)

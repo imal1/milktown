@@ -64,7 +64,7 @@ bash scripts/coverage.sh
 
 检查复用 `scripts/test.sh`、离屏截图和性能测试场景，分别用 Rust LLVM、Apple Clang 采集应用和原生桥接层的执行记录，并用 Istanbul 记录离屏 WKWebView 实际运行的脚本。只有测试用调试构建会插桩。签名包、离线可复现构建、视觉对照和正式性能数据仍按原流程独立验证。
 
-统计范围与自研产品一致，涵盖 `src/**/*.rs`（含应用入口）、`native/` 和 `assets/*.js`。Rust 以应用二进制的可执行行清单为准，将单元测试执行到的产品行合并计入，同一文件同一行只计一次。测试本身、构建工具、第三方库和不含可执行行的声明或样式不计入分母。全项目和原文对照模块（`src/editor/plain_compare.rs`、`src/layout/compare.rs` 及其同名子目录）各自要求行覆盖率至少为 98%，以未取整的行数判断。缺失源码记录、空报告或任一项未达标都会导致失败。
+统计范围与自研产品一致，涵盖 `src/**/*.rs`（含应用入口）、`native/` 和 `assets/*.js`。Rust 以应用二进制的可执行行清单为准，原生代码以未启用 WebKit 测试钩子的编译结果为准。合并测试执行到的产品行时，同一文件同一行只计一次。测试本身、构建工具、第三方库和不含可执行行的声明或样式不计入分母。全项目和原文对照模块（`src/editor/plain_compare.rs`、`src/layout/compare.rs` 及其同名子目录）各自要求行覆盖率至少为 98%，以未取整的行数判断。缺失源码记录、空报告或任一项未达标都会导致失败。
 
 在 `target/checks/coverage` 查看 `summary.txt`、合并后的 `lcov.info` 和按文件列出的未覆盖行 `missing.json`。设置了 `BB_THREAD_STORAGE` 时使用该目录下的 `coverage`。GitHub Actions 对所有拉取请求和 `main` 的推送执行验收与覆盖率检查，也可手动运行。
 
