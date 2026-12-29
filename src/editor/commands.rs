@@ -4,7 +4,8 @@ use crate::{
     media::hash,
 };
 impl Editor {
-    pub(super) fn is_checked(&self, id: &str) -> bool {
+    /// Whether this window displays a checkmark for the menu command.
+    pub fn is_checked(&self, id: &str) -> bool {
         let d = &self.doc;
         let l = &d.index.lines[d.line(d.cursor())];
         match id {
@@ -16,7 +17,17 @@ impl Editor {
             "preserve" | "showBr" => self.prefs.on(id),
             "focus" => self.modes.focus,
             "writer" => self.modes.writer,
-            "source" => self.modes.source,
+            // Version previews have their own source toggle. The underlying
+            // document resumes its editing mode when the browser closes.
+            "source" => {
+                self.modes.source
+                    && self
+                        .overlay
+                        .dialog
+                        .as_ref()
+                        .is_none_or(|d| d.history.is_none())
+            }
+            "plain-compare" => self.plain_compare.is_some(),
             "readonly" => d.readonly,
             "sidebar" => self.side.open,
             "devtools" => self.inspector.visible,
@@ -74,7 +85,8 @@ impl Editor {
             _ => false,
         }
     }
-    pub(super) fn disabled(&self, id: &str) -> bool {
+    /// Whether this editor disables a command in the current input context.
+    pub fn disabled(&self, id: &str) -> bool {
         if self.comparing() {
             return !self.plain_command_enabled(id);
         }
@@ -93,6 +105,7 @@ impl Editor {
         let d = self.active();
         let readonly = self.input_blocked();
         match id {
+            "plain-compare" => self.overlay.dialog.is_some(),
             "history-delete" => {
                 self.doc.readonly
                     || self
@@ -1878,7 +1891,13 @@ impl Editor {
             | "hide" | "hideothers" | "showall" | "about" => {
                 mac::invoke(Some(w), "cmd", json!({"cmd":id}));
             }
-            "plain-compare" if !self.modes.source => self.open_plain_compare(),
+            "plain-compare" => {
+                let from_source = self.modes.source;
+                if from_source {
+                    self.command("source", w, cx);
+                }
+                self.open_plain_compare(from_source);
+            }
             "source" => {
                 self.anchor_scroll();
                 self.modes.source = !self.modes.source;

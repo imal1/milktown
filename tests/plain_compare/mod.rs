@@ -4,6 +4,7 @@ use std::path::Path;
 mod alignment;
 mod anchor;
 mod entry;
+mod menu;
 mod stale;
 
 fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
@@ -41,6 +42,7 @@ fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
 pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
     entry::run(h, home)?;
+    menu::run(h, home)?;
     alignment::run(h, home)?;
     anchor::run(h)?;
     stale::run(h, home)?;
