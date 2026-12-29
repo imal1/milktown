@@ -1,5 +1,19 @@
 use super::*;
 
+impl Typesetter<'_> {
+    // Reserve room before wrapping. A fixed label width would turn long
+    // line numbers into ellipses at larger zoom levels.
+    pub(super) fn markdown_indent(&self, size: f32) -> f32 {
+        let text = self.window.text_system();
+        let face = text.resolve_font(&font(crate::paint::SYSTEM));
+        let digit = ('0'..='9')
+            .map(|ch| f32::from(text.layout_width(face, px(size), ch)))
+            .fold(0., f32::max);
+        let digits = self.doc.lines().ilog10() + 1;
+        (18. + (digit * digits as f32).ceil()).max(57.)
+    }
+}
+
 // The two pages are already shaped at their own widths. Move whole runs of
 // source lines, preserving wrapping, internal spacing and source offsets.
 impl Page {
