@@ -66,6 +66,8 @@ pub(super) fn run(h: &mut Harness) -> anyhow::Result<()> {
         let (preview, _) = ed.plain_pages().unwrap();
         preview.screen(preview.page.caret(top)).y
     });
+    // Further scrolling up at the top must leave the next movement unchanged.
+    scroll(h, 210., 250., -500.);
     scroll(h, 210., 250., y - 28.);
     check_preview(h, top, 28.);
     for width in [1210., 990., 1400.] {
