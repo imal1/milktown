@@ -4,6 +4,7 @@ use std::path::Path;
 mod alignment;
 mod anchor;
 mod appearance;
+mod autosave;
 mod blocks;
 mod cross_selection;
 mod diagrams;
@@ -72,6 +73,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
+    autosave::run(h, home)?;
     stale::run(h, home)?;
     source_jump::run(h, home)?;
     selection_jump::run(h, home)?;
