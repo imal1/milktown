@@ -29,12 +29,19 @@ else
     echo "Pandoc is optional. Its import and export tests will be marked skipped."
 fi
 export MILKTOWN_CLIP="$scratch/diagnostic.mp4"
-xcrun clang -fobjc-arc -arch arm64 -mmacosx-version-min=12.0 -Werror=unguarded-availability \
+native_flags=(-fobjc-arc -arch arm64 -mmacosx-version-min=12.0 -Werror=unguarded-availability)
+if [[ "${MILKTOWN_NATIVE_COVERAGE:-}" == 1 ]]; then
+    native_flags+=(-fprofile-instr-generate -fcoverage-mapping)
+fi
+xcrun clang "${native_flags[@]}" \
     -framework AppKit tools/test_ipic.m -o "$scratch/test_ipic"
 "$scratch/test_ipic" "$scratch" >"$out/ipic.json"
-xcrun clang -fobjc-arc -arch arm64 -mmacosx-version-min=12.0 -Werror=unguarded-availability \
+xcrun clang "${native_flags[@]}" \
     -framework AppKit -framework Contacts -framework ContactsUI tools/test_contacts.m -o "$scratch/test_contacts"
 /usr/bin/sandbox-exec -f tools/offline.sb "$scratch/test_contacts" >"$out/contacts.json"
+if [[ "${MILKTOWN_NATIVE_COVERAGE:-}" == 1 ]]; then
+    cp "$scratch/test_ipic" "$scratch/test_contacts" "$out/"
+fi
 xcrun swiftc tools/test_clip.swift -o "$scratch/test_clip"
 xcrun swiftc tools/pdf_check.swift -o "$scratch/pdf_check"
 "$scratch/test_clip" "$MILKTOWN_CLIP"
