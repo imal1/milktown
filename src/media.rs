@@ -37,6 +37,7 @@ struct CodeRequest {
 #[derive(Default)]
 pub struct Media {
     images: HashMap<u64, Resource>,
+    pub(crate) snapshot_images: bool,
     render_style: u64,
     physics: bool,
     scale: f32,
@@ -69,7 +70,13 @@ impl Media {
         t: &Theme,
         remote: bool,
     ) -> Resource {
-        let width = width.max(5.).round() as usize;
+        // Snapshot images decode at natural size. Resizing only changes
+        // their painted bounds, unlike a newly laid out formula or diagram.
+        let width = if self.snapshot_images && kind == "image" {
+            0
+        } else {
+            width.max(5.).round() as usize
+        };
         let style = if kind == "image" {
             0
         } else {

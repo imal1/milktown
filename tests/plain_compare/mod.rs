@@ -8,9 +8,12 @@ mod cross_selection;
 mod entry;
 mod groups;
 mod hover;
+mod images;
+mod jump;
 mod menu;
 mod narrow;
 mod selection;
+mod selection_jump;
 mod source;
 mod source_jump;
 mod stale;
@@ -57,11 +60,14 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     anchor::run(h)?;
     narrow::run(h)?;
     hover::run(h)?;
+    images::run(h, home)?;
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
     stale::run(h, home)?;
     source_jump::run(h, home)?;
+    selection_jump::run(h, home)?;
+    jump::run(h, home)?;
     h.win = original;
     Ok(())
 }
