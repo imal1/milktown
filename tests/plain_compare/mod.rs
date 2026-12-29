@@ -9,6 +9,7 @@ mod entry;
 mod groups;
 mod hidden;
 mod hover;
+mod images;
 mod jump;
 mod menu;
 mod narrow;
@@ -60,6 +61,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     anchor::run(h)?;
     narrow::run(h)?;
     hover::run(h)?;
+    images::run(h, home)?;
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;

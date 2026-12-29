@@ -95,10 +95,12 @@ impl Editor {
             pos = self.page.hit(self.scroll_x, self.scroll + 5.);
         }
         let y = self.page.caret(pos).y + dy;
+        let mut rendered = PlainPane::default();
+        rendered.media.snapshot_images = true;
         self.plain_compare = Some(Box::new(Comparison {
             doc: self.doc.read_only_snapshot(),
             path: self.file.path.clone(),
-            rendered: PlainPane::default(),
+            rendered,
             source: PlainPane::default(),
             pairs: Vec::new(),
             pointer: None,
@@ -137,6 +139,11 @@ impl Editor {
 }
 
 impl Comparison {
+    pub(super) fn tick(&mut self, w: &mut Window) -> bool {
+        // Always poll both queues, including syntax highlighting on the source side.
+        self.rendered.media.tick(w) | self.source.media.tick(w)
+    }
+
     pub(super) fn contains(&self, x: f32, y: f32) -> bool {
         self.rendered.area.contains(x, y) || self.source.area.contains(x, y)
     }
@@ -393,11 +400,11 @@ impl Comparison {
             || !self
                 .rendered
                 .page
-                .matches_layout(&preview, self.rendered.area.w)
+                .matches_markdown(&preview, self.rendered.area.w)
             || !self
                 .source
                 .page
-                .matches_layout(&markdown, self.source.area.w)
+                .matches_markdown(&markdown, self.source.area.w)
         {
             // Capture once after scrolling. Re-sampling a new wrap on each
             // resize would gradually drift away from the original character.
@@ -439,7 +446,19 @@ impl Comparison {
                 &self.rendered
             };
             let page_y = match pos {
-                ReadingPoint::Text(byte) => pane.page.caret(byte).y,
+                ReadingPoint::Text(byte) => {
+                    // An image replaces its placeholder row. A caret lookup
+                    // would then pick text from an adjacent paragraph.
+                    let line = self.doc.line(byte);
+                    if !self.reading_source
+                        && matches!(self.doc.index.lines[line].kind, Kind::Image(_))
+                        && pane.page.row_at(byte).is_none_or(|row| row.logical != line)
+                    {
+                        pane.page.positions[line]
+                    } else {
+                        pane.page.caret(byte).y
+                    }
+                }
                 ReadingPoint::PreviewBlock(i) => self.pairs[i].rendered.start,
             };
             self.scroll = pane.area.y + page_y - y;

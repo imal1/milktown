@@ -200,6 +200,13 @@ fn main() -> anyhow::Result<()> {
         std::env::set_var("MILKTOWN_HOME", &home);
         std::env::set_var("MILKTOWN_TEST_CLIPBOARD", "isolated")
     }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--update-fixtures")
+    {
+        parity::updates::child(&home)?;
+        return Ok(fs::remove_dir_all(home)?);
+    }
     let mut h = Harness::new();
     plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
