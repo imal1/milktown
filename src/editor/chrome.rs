@@ -50,6 +50,8 @@ impl Editor {
         let focused = self.focus.is_focused(b.w) || self.test;
         if self.settings {
             self.settings_ui(b);
+        } else if let Some(compare) = self.plain_compare.as_mut() {
+            compare.draw(b, screen, &self.theme, &self.prefs, self.modes.zoom);
         } else {
             if self.side.open {
                 self.side.width = self

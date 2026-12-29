@@ -19,6 +19,7 @@ use std::{
 
 #[path = "fixtures/inline.rs"]
 mod inline;
+mod plain_compare;
 
 #[path = "parity/mod.rs"]
 mod parity;
@@ -200,6 +201,7 @@ fn main() -> anyhow::Result<()> {
         std::env::set_var("MILKTOWN_TEST_CLIPBOARD", "isolated")
     }
     let mut h = Harness::new();
+    plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
     parity::run(&mut h, &home)?;
     assert_eq!(mac::call("services-install", json!({})), true);

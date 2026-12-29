@@ -1,0 +1,185 @@
+//! One immutable source for both pages. The writing document, its selection
+//! and its viewport stay in the editor while file monitoring continues.
+use super::*;
+
+#[derive(Default)]
+pub struct PlainPane {
+    pub page: Page,
+    pub area: Rect,
+    media: Media,
+    offset: (f32, f32),
+}
+
+impl PlainPane {
+    /// Convert a page rectangle to its painted position in the window.
+    pub fn screen(&self, rect: Rect) -> Rect {
+        rect.slide(self.offset.0, self.offset.1)
+    }
+}
+
+pub(super) struct Comparison {
+    doc: Document,
+    path: Option<PathBuf>,
+    rendered: PlainPane,
+    source: PlainPane,
+    scroll: f32,
+}
+
+impl Editor {
+    /// The visible preview and Markdown pages with their window-space bounds.
+    pub fn plain_pages(&self) -> Option<(&PlainPane, &PlainPane)> {
+        self.plain_compare
+            .as_ref()
+            .map(|view| (&view.rendered, &view.source))
+    }
+
+    pub(super) fn comparing(&self) -> bool {
+        self.plain_compare.is_some() && self.overlay.dialog.is_none()
+    }
+
+    pub(super) fn plain_command_enabled(&self, id: &str) -> bool {
+        matches!(
+            id,
+            "plain-compare"
+                | "escape"
+                | "close"
+                | "new"
+                | "new-tab"
+                | "new-window"
+                | "fullscreen"
+                | "zoom-in"
+                | "zoom-out"
+                | "actual"
+        ) || menus::APP
+            .iter()
+            .chain(menus::WINDOW)
+            .chain(menus::HELP)
+            .any(|item| item.id == id)
+    }
+
+    pub(super) fn open_plain_compare(&mut self) {
+        self.doc.unmark();
+        self.stop_quick();
+        self.field = None;
+        self.drag = None;
+        self.side.keyboard = false;
+        self.side.pending_keys.clear();
+        self.overlay.stats = false;
+        self.hover.clear();
+        self.tooltip = None;
+        self.tip_pending = false;
+        self.plain_compare = Some(Box::new(Comparison {
+            doc: self.doc.read_only_snapshot(),
+            path: self.file.path.clone(),
+            rendered: PlainPane::default(),
+            source: PlainPane::default(),
+            scroll: 0.,
+        }));
+    }
+
+    pub(super) fn close_plain_compare(&mut self, w: &mut Window) {
+        if let Some(mut view) = self.plain_compare.take() {
+            for pane in [&mut view.rendered, &mut view.source] {
+                pane.media.clear();
+                pane.media.tick(w);
+            }
+            self.reset_blink();
+        }
+    }
+}
+
+impl Comparison {
+    fn clamp_scroll(&mut self) {
+        let height = self.rendered.page.height.max(self.source.page.height);
+        self.scroll = self
+            .scroll
+            .clamp(0., (height - self.rendered.area.h).max(0.));
+    }
+
+    pub(super) fn wheel(&mut self, x: f32, y: f32, dy: f32) {
+        if self.rendered.area.contains(x, y) || self.source.area.contains(x, y) {
+            self.scroll -= dy;
+            self.clamp_scroll();
+        }
+    }
+
+    pub(super) fn draw(
+        &mut self,
+        b: &mut Brush,
+        screen: Rect,
+        theme: &Theme,
+        prefs: &Prefs,
+        zoom: f32,
+    ) {
+        let mut prefs = prefs.clone();
+        prefs.set("online", false);
+        let mid = (screen.w * 0.5).floor();
+        let bar = 30.;
+        let h = screen.h - bar;
+        self.rendered.area = Rect::new(0., bar, mid, h);
+        self.source.area = Rect::new(mid, bar, screen.w - mid, h);
+        b.fill(Rect::new(mid, bar, 47., h), theme.block);
+        let mut preview = Typesetter {
+            window: b.w,
+            doc: &self.doc,
+            theme,
+            prefs: &prefs,
+            mode: Modes {
+                zoom,
+                ..Modes::default()
+            },
+            media: &mut self.rendered.media,
+            path: self.path.as_deref(),
+        };
+        let mut markdown = Typesetter {
+            mode: Modes {
+                source: true,
+                ..preview.mode
+            },
+            media: &mut self.source.media,
+            ..preview
+        };
+        // Position only fresh pages, even when a resize changes just one width.
+        if !self
+            .rendered
+            .page
+            .matches_layout(&preview, self.rendered.area.w)
+            || !self
+                .source
+                .page
+                .matches_layout(&markdown, self.source.area.w)
+        {
+            self.rendered.page = preview.build(self.rendered.area.w);
+            self.source.page = markdown.build(self.source.area.w);
+            self.rendered
+                .page
+                .align_markdown(&mut self.source.page, &self.doc.index);
+        }
+        self.clamp_scroll();
+        for (pane, title) in [
+            (&mut self.rendered, prefs.tr("Preview", "排版")),
+            (&mut self.source, prefs.tr("Markdown", "原文")),
+        ] {
+            let area = pane.area;
+            b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
+            pane.offset = (area.x, area.y - self.scroll);
+            pane.page.paint(
+                b,
+                &self.doc,
+                theme,
+                PaintOptions {
+                    area,
+                    offset: pane.offset,
+                    is_focused: false,
+                    blink: false,
+                    matches: &[],
+                    spelling: &[],
+                    field: false,
+                },
+            );
+        }
+        let border = mix(theme.bg, theme.fg, 0.15);
+        b.fill(Rect::new(0., bar - 1., screen.w, 1.), border);
+        b.fill(Rect::new(mid, bar, 1., h), border);
+    }
+}

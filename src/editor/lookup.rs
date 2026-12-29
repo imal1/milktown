@@ -128,6 +128,7 @@ impl Editor {
         if self.settings
             || self.overlay.dialog.is_some()
             || self.overlay.popup.is_some()
+            || self.plain_compare.is_some()
             || !self.view.contains(point.0, point.1)
             || self.field.is_some()
         {
