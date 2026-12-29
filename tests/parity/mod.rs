@@ -4,6 +4,8 @@ use gpui::{AppContext, Bounds, EntityInputHandler, MouseButton, point};
 use milktown::mac;
 use serde_json::json;
 
+mod files;
+pub(crate) mod files_picker;
 mod lookup;
 mod navigation;
 mod viewport;
@@ -26,6 +28,7 @@ pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()>
     lookup::exercise(h);
     viewport::exercise(h);
     navigation::exercise(h, home)?;
+    files::exercise(h, home)?;
     window_commands(h);
     h.key("cmd-w");
     h.apply(|ed, w, cx| ed.command("secondary", w, cx));

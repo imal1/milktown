@@ -13,6 +13,9 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+#[path = "parity/files_storage.rs"]
+mod storage_cases;
+
 struct Temporary(PathBuf);
 impl Drop for Temporary {
     fn drop(&mut self) {
@@ -51,7 +54,7 @@ fn main() -> anyhow::Result<()> {
             home.join("Library/Application Support/Milktown")
         );
         assert!(storage::recoveries().is_empty());
-        return Ok(());
+        return storage_cases::private_home(&home);
     }
     if let Some(arg) = std::env::args_os().nth(1).filter(|s| s == "--new-session") {
         let _ = arg;
@@ -387,5 +390,6 @@ fn main() -> anyhow::Result<()> {
     );
     assert!(content.contains(&before));
     pass("restore_previous_saved_version");
+    storage_cases::exercise(&root)?;
     Ok(())
 }
