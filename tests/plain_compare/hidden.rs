@@ -93,6 +93,9 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let text = "| 名称 | 尺寸 | 总额 |\n| :-- | :----: | --: |\n| 甲 |";
     open(h, Start::Text(text.into()))?;
     click_text(h, text, true, ":----:", " | 总额");
+    let text = "|名称|尺寸|总额|\n|:--|:----:|--:|\n|甲|  |七|";
+    open(h, Start::Text(text.into()))?;
+    click_text(h, text, true, ":----:", " |七");
     h.pass("plain_compare_double_click_wrapped_table_cells_and_rules_stays_in_the_column");
 
     let text = "两行标题\r\n===\n\n```rs\n第一行\r\n最后行\n```\n\n$$\nα+1\n$$\n\n~~~\n~~~\n\n后文";
