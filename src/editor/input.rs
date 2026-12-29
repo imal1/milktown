@@ -955,7 +955,7 @@ impl Editor {
         if self.overlay.dialog.is_none()
             && let Some(compare) = self.plain_compare.as_mut()
         {
-            compare.wheel(x, y, dy);
+            compare.wheel(x, y, f32::from(delta.x), dy);
         } else if self.overlay.popup.is_some() {
             self.popup_target(x, y, "", true);
             let pop = self.overlay.popup.as_mut().unwrap();

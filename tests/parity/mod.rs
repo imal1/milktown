@@ -8,6 +8,7 @@ mod files;
 pub(crate) mod files_picker;
 mod lookup;
 mod navigation;
+mod settings;
 mod viewport;
 
 pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()> {
@@ -28,6 +29,7 @@ pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()>
     lookup::exercise(h);
     viewport::exercise(h);
     navigation::exercise(h, home)?;
+    settings::exercise(h, home)?;
     files::exercise(h, home)?;
     window_commands(h);
     h.key("cmd-w");
