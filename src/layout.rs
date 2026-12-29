@@ -10,6 +10,7 @@ use crate::{
     table::{self, Align},
     theme::{Theme, mix},
 };
+pub(crate) use compare::MarkdownPair;
 use gpui::{
     FontStyle, FontWeight, RenderImage, ShapedLine, StrikethroughStyle, TextRun, UnderlineStyle,
     Window, font, px, rgb,

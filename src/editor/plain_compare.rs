@@ -1,6 +1,7 @@
 //! One immutable source for both pages. The writing document, its selection
 //! and its viewport stay in the editor while file monitoring continues.
 use super::*;
+use crate::layout::MarkdownPair;
 
 #[derive(Default)]
 pub struct PlainPane {
@@ -18,14 +19,21 @@ impl PlainPane {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ReadingPoint {
+    Text(usize),
+    PreviewBlock(usize),
+}
+
 pub(super) struct Comparison {
     doc: Document,
     path: Option<PathBuf>,
     rendered: PlainPane,
     source: PlainPane,
+    pairs: Vec<MarkdownPair>,
     selection: Selection,
     scroll: f32,
-    reading: Option<(usize, f32)>,
+    reading: Option<(ReadingPoint, f32)>,
     reading_source: bool,
 }
 
@@ -91,9 +99,10 @@ impl Editor {
             path: self.file.path.clone(),
             rendered: PlainPane::default(),
             source: PlainPane::default(),
+            pairs: Vec::new(),
             selection: Selection::default(),
             scroll: 0.,
-            reading: Some((pos, y)),
+            reading: Some((ReadingPoint::Text(pos), y)),
             reading_source: from_source,
         }));
     }
@@ -194,12 +203,31 @@ impl Comparison {
         scrolled || self.selection.head != previous
     }
 
+    fn stacked(&self) -> bool {
+        self.rendered.area == self.source.area
+    }
+
+    fn preview_block(pairs: &[MarkdownPair], y: f32) -> Option<usize> {
+        let i = pairs.partition_point(|p| p.rendered.end <= y);
+        pairs.get(i)?.rendered.contains(&y).then_some(i)
+    }
+
     pub(super) fn wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
         if self.contains(x, y) {
-            if self.rendered.area.contains(x, y) {
+            let (preview, source) = if self.stacked() {
+                let preview =
+                    Self::preview_block(&self.pairs, y - self.rendered.offset.1).is_some();
+                (preview, !preview)
+            } else {
+                (
+                    self.rendered.area.contains(x, y),
+                    self.source.area.contains(x, y),
+                )
+            };
+            if preview {
                 self.rendered.scroll_x -= dx;
             }
-            self.scroll_by(-dy, self.source.area.contains(x, y));
+            self.scroll_by(-dy, source);
         }
     }
 
@@ -216,8 +244,17 @@ impl Comparison {
         let mid = (screen.w * 0.5).floor();
         let bar = 30.;
         let h = screen.h - bar;
-        self.rendered.area = Rect::new(0., bar, mid, h);
-        self.source.area = Rect::new(mid, bar, screen.w - mid, h);
+        // Use the same breakpoint as version comparison. The panes can
+        // keep the same individual width when switching between layouts.
+        let stacked = screen.w < 795.;
+        let was_stacked = self.stacked();
+        if stacked {
+            self.rendered.area = Rect::new(0., bar, screen.w, h);
+            self.source.area = self.rendered.area;
+        } else {
+            self.rendered.area = Rect::new(0., bar, mid, h);
+            self.source.area = Rect::new(mid, bar, screen.w - mid, h);
+        }
         let mut preview = Typesetter {
             window: b.w,
             doc: &self.doc,
@@ -239,10 +276,11 @@ impl Comparison {
             ..preview
         };
         // Position only fresh pages, even when a resize changes just one width.
-        if !self
-            .rendered
-            .page
-            .matches_layout(&preview, self.rendered.area.w)
+        if stacked != was_stacked
+            || !self
+                .rendered
+                .page
+                .matches_layout(&preview, self.rendered.area.w)
             || !self
                 .source
                 .page
@@ -253,14 +291,23 @@ impl Comparison {
             let (pos, y) = *self.reading.get_or_insert_with(|| {
                 // Prefer the pane scrolled by the reader, unless the other
                 // pane has content where this one has alignment space.
+                let top = self.scroll + 5.;
                 let at_top = |page: &Page, x: f32| {
-                    let top = self.scroll + 5.;
                     let pos = page.hit(x, top);
                     let rect = page.caret(pos);
                     let gap = (rect.y - top).max(top - rect.bottom()).max(0.);
-                    (gap, (pos, bar + rect.y - self.scroll))
+                    (gap, (ReadingPoint::Text(pos), bar + rect.y - self.scroll))
                 };
                 let (left_gap, left) = at_top(&self.rendered.page, self.rendered.scroll_x);
+                // An image or empty fence can have no text to hit. Its
+                // top-level block is stable within the immutable snapshot.
+                if left_gap > 0.
+                    && (was_stacked || !self.reading_source)
+                    && let Some(i) = Self::preview_block(&self.pairs, top)
+                {
+                    let y = bar + self.pairs[i].rendered.start - self.scroll;
+                    return (ReadingPoint::PreviewBlock(i), y);
+                }
                 let (right_gap, right) = at_top(&self.source.page, 0.);
                 if left_gap != right_gap {
                     self.reading_source = right_gap < left_gap;
@@ -269,21 +316,45 @@ impl Comparison {
             });
             self.rendered.page = preview.build_markdown(self.rendered.area.w);
             self.source.page = markdown.build_markdown(self.source.area.w);
-            self.rendered
-                .page
-                .align_markdown(&mut self.source.page, &self.doc.index);
+            self.pairs =
+                self.rendered
+                    .page
+                    .align_markdown(&mut self.source.page, &self.doc.index, stacked);
             let pane = if self.reading_source {
                 &self.source
             } else {
                 &self.rendered
             };
-            self.scroll = pane.area.y + pane.page.caret(pos).y - y;
+            let page_y = match pos {
+                ReadingPoint::Text(byte) => pane.page.caret(byte).y,
+                ReadingPoint::PreviewBlock(i) => self.pairs[i].rendered.start,
+            };
+            self.scroll = pane.area.y + page_y - y;
         }
         self.clamp_scroll();
-        b.fill(
-            Rect::new(mid, bar, self.source.page.first_x - 10., h),
-            theme.block,
-        );
+        let gutter = self.source.page.first_x - 10.;
+        if stacked {
+            b.center(
+                Rect::new(0., 0., screen.w, bar),
+                prefs.tr("Preview / Markdown", "排版 / 原文"),
+                13.,
+                theme.fg,
+            );
+            // Restrict the gutter to the visible Markdown parts of each pair.
+            let start = self.pairs.partition_point(|p| p.source.end <= self.scroll);
+            b.clip(self.source.area, |b| {
+                for pair in &self.pairs[start..] {
+                    let rows = &pair.source;
+                    if rows.start >= self.scroll + h {
+                        break;
+                    }
+                    let y = bar + rows.start - self.scroll;
+                    b.fill(Rect::new(0., y, gutter, rows.end - rows.start), theme.block);
+                }
+            });
+        } else {
+            b.fill(Rect::new(mid, bar, gutter, h), theme.block);
+        }
         for (pane, title, selection) in [
             (&mut self.rendered, prefs.tr("Preview", "排版"), 0..0),
             (
@@ -293,7 +364,9 @@ impl Comparison {
             ),
         ] {
             let area = pane.area;
-            b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
+            if !stacked {
+                b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
+            }
             pane.offset = (area.x - pane.scroll_x, area.y - self.scroll);
             pane.page.paint_with_selection(
                 b,
@@ -313,6 +386,8 @@ impl Comparison {
         }
         let border = mix(theme.bg, theme.fg, 0.15);
         b.fill(Rect::new(0., bar - 1., screen.w, 1.), border);
-        b.fill(Rect::new(mid, bar, 1., h), border);
+        if !stacked {
+            b.fill(Rect::new(mid, bar, 1., h), border);
+        }
     }
 }

@@ -8,6 +8,7 @@ mod cross_selection;
 mod entry;
 mod groups;
 mod menu;
+mod narrow;
 mod selection;
 mod source;
 mod source_jump;
@@ -53,6 +54,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     groups::run(h)?;
     blocks::run(h)?;
     anchor::run(h)?;
+    narrow::run(h)?;
     source::run(h, home)?;
     selection::run(h, home)?;
     cross_selection::run(h, home)?;
