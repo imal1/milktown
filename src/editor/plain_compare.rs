@@ -447,13 +447,20 @@ impl Comparison {
             };
             let page_y = match pos {
                 ReadingPoint::Text(byte) => {
-                    // An image replaces its placeholder row. A caret lookup
-                    // would then pick text from an adjacent paragraph.
                     let line = self.doc.line(byte);
-                    if !self.reading_source
-                        && matches!(self.doc.index.lines[line].kind, Kind::Image(_))
-                        && pane.page.row_at(byte).is_none_or(|row| row.logical != line)
+                    let kind = &self.doc.index.lines[line].kind;
+                    let hidden = !self.reading_source
+                        && pane.page.row_at(byte).is_none_or(|row| row.logical != line);
+                    // A bitmap can replace many lines of code. A preview
+                    // caret could land in another paragraph, so follow
+                    // the exact line or hidden delimiter in Markdown.
+                    if hidden
+                        && (kind.code()
+                            || matches!(kind, Kind::MathStart | Kind::Math | Kind::MathEnd))
                     {
+                        self.reading_source = true;
+                        self.source.page.caret(byte).y
+                    } else if hidden && matches!(kind, Kind::Image(_) | Kind::MathSingle) {
                         pane.page.positions[line]
                     } else {
                         pane.page.caret(byte).y
