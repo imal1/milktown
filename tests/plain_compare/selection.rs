@@ -1,6 +1,6 @@
 use super::*;
 
-fn source_point(h: &mut Harness, byte: usize) -> gpui::Point<gpui::Pixels> {
+pub(super) fn source_point(h: &mut Harness, byte: usize) -> gpui::Point<gpui::Pixels> {
     h.apply(|ed, _, _| {
         let (_, source) = ed.plain_pages().unwrap();
         let caret = source.screen(source.page.caret(byte));
