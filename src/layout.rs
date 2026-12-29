@@ -1210,6 +1210,7 @@ fn table_block(
     group: Range<usize>,
     area: Rect,
     normal: Style,
+    comparison: bool,
 ) -> f32 {
     use Picture::*;
     let lines = &e.doc.index.lines;
@@ -1235,7 +1236,13 @@ fn table_block(
         bold: i == 0 && settings.header_bold,
         ..normal
     });
-    let minimum = (normal.size * 4.).max(70.).max(2. * pad_x + 20.);
+    let mut minimum = (normal.size * 4.).max(70.).max(2. * pad_x + 20.);
+    if comparison {
+        // No column controls in the read-only preview. Let wide tables fit
+        // while keeping space for padding and at least one full-width glyph.
+        let glyph = styles[0].size.max(styles[1].size).max(20.);
+        minimum = minimum.min((area.w / nw as f32).max(2. * pad_x + glyph));
+    }
     let full = area.w.max(nw as f32 * minimum);
     let mut widths = vec![(2. * pad_x).max(2.); nw];
     let mut floors = vec![minimum; nw];
@@ -1920,7 +1927,7 @@ impl Typesetter<'_> {
     pub(crate) fn build_markdown(&mut self, width: f32) -> Page {
         self.reflow_page(width, Page::default(), true)
     }
-    fn reflow_page(&mut self, width: f32, previous: Page, fit_numbers: bool) -> Page {
+    fn reflow_page(&mut self, width: f32, previous: Page, comparison: bool) -> Page {
         use Picture::*;
         let mut previous = if previous.matches_layout(self, width) {
             if previous.movement_only(self) {
@@ -1989,7 +1996,7 @@ impl Typesetter<'_> {
         }
         let source_size = pt * 0.91;
         let number_size = source_size * 0.86;
-        let indent = if fit_numbers {
+        let indent = if src && comparison {
             self.markdown_indent(number_size)
         } else if src {
             57.
@@ -2140,7 +2147,7 @@ impl Typesetter<'_> {
                 {
                     table_area.y = table_area.y.max(prev.rect.bottom() + 29.);
                 }
-                y = table_block(self, &mut out, group, table_area, normal);
+                y = table_block(self, &mut out, group, table_area, normal, comparison);
                 continue;
             }
             if l.kind.fenced() || matches!(l.kind, Kind::Html | Kind::MathSingle) {

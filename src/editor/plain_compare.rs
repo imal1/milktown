@@ -7,6 +7,7 @@ pub struct PlainPane {
     pub page: Page,
     pub area: Rect,
     media: Media,
+    scroll_x: f32,
     offset: (f32, f32),
 }
 
@@ -156,10 +157,17 @@ impl Comparison {
         self.scroll = self
             .scroll
             .clamp(0., (height - self.rendered.area.h).max(0.));
+        let pane = &mut self.rendered;
+        pane.scroll_x = pane
+            .scroll_x
+            .clamp(0., (pane.page.wide - pane.area.w).max(0.));
     }
 
-    pub(super) fn wheel(&mut self, x: f32, y: f32, dy: f32) {
+    pub(super) fn wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
         if self.contains(x, y) {
+            if self.rendered.area.contains(x, y) {
+                self.rendered.scroll_x -= dx;
+            }
             let old = self.scroll;
             self.scroll -= dy;
             self.clamp_scroll();
@@ -220,21 +228,21 @@ impl Comparison {
             let (pos, y) = *self.reading.get_or_insert_with(|| {
                 // Prefer the pane scrolled by the reader, unless the other
                 // pane has content where this one has alignment space.
-                let at_top = |page: &Page| {
+                let at_top = |page: &Page, x: f32| {
                     let top = self.scroll + 5.;
-                    let pos = page.hit(0., top);
+                    let pos = page.hit(x, top);
                     let rect = page.caret(pos);
                     let gap = (rect.y - top).max(top - rect.bottom()).max(0.);
                     (gap, (pos, bar + rect.y - self.scroll))
                 };
-                let (left_gap, left) = at_top(&self.rendered.page);
-                let (right_gap, right) = at_top(&self.source.page);
+                let (left_gap, left) = at_top(&self.rendered.page, self.rendered.scroll_x);
+                let (right_gap, right) = at_top(&self.source.page, 0.);
                 if left_gap != right_gap {
                     self.reading_source = right_gap < left_gap;
                 }
                 if self.reading_source { right } else { left }
             });
-            self.rendered.page = preview.build(self.rendered.area.w);
+            self.rendered.page = preview.build_markdown(self.rendered.area.w);
             self.source.page = markdown.build_markdown(self.source.area.w);
             self.rendered
                 .page
@@ -261,7 +269,7 @@ impl Comparison {
         ] {
             let area = pane.area;
             b.center(Rect::new(area.x, 0., area.w, bar), title, 13., theme.fg);
-            pane.offset = (area.x, area.y - self.scroll);
+            pane.offset = (area.x - pane.scroll_x, area.y - self.scroll);
             pane.page.paint_with_selection(
                 b,
                 &self.doc,
