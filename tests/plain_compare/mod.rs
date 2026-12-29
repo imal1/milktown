@@ -11,6 +11,7 @@ mod hover;
 mod menu;
 mod narrow;
 mod selection;
+mod selection_jump;
 mod source;
 mod source_jump;
 mod stale;
@@ -62,6 +63,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     cross_selection::run(h, home)?;
     stale::run(h, home)?;
     source_jump::run(h, home)?;
+    selection_jump::run(h, home)?;
     h.win = original;
     Ok(())
 }
