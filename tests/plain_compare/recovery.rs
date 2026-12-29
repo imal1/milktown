@@ -46,7 +46,8 @@ fn check(h: &mut Harness, home: &Path, enabled: bool) -> anyhow::Result<()> {
                 h.key("cmd-c");
                 assert_eq!(mac::call("paste", json!({}))["text"], "# 核对");
             }
-            h.apply(|ed, w, cx| ed.tick(w, cx));
+            // Headless windows only run the file watcher on an explicit tick.
+            // Drawing the first frame can already take a full check interval.
             assert_eq!(
                 copies()?,
                 before,
@@ -58,6 +59,11 @@ fn check(h: &mut Harness, home: &Path, enabled: bool) -> anyhow::Result<()> {
 
     // Let the same file check run for each window, past the auto-save delay.
     std::thread::sleep(Duration::from_millis(960));
+    assert_eq!(
+        copies()?,
+        before,
+        "draft was backed up before the first tick"
+    );
     for (win, compare, selected) in windows {
         h.win = win;
         let before = copies()?;
