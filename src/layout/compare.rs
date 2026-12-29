@@ -92,7 +92,8 @@ impl Page {
         }
         let top = rows
             .first()
-            .map(|row| row.rect.y)
+            // A header can emit inline artwork before the table border.
+            .map(|row| row.cell.unwrap_or(row.rect).y)
             .into_iter()
             .chain(pictures.first().map(|art| art.rect.y))
             .reduce(f32::min)
