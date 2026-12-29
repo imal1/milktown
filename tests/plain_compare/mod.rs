@@ -3,6 +3,7 @@ use std::path::Path;
 
 mod alignment;
 mod anchor;
+mod appearance;
 mod blocks;
 mod cross_selection;
 mod diagrams;
@@ -56,6 +57,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
     entry::run(h, home)?;
     menu::run(h, home)?;
+    appearance::run(h, home)?;
     alignment::run(h, home)?;
     groups::run(h)?;
     blocks::run(h)?;
