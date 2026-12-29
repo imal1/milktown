@@ -10,6 +10,7 @@ mod lookup;
 mod navigation;
 mod settings;
 mod transfer;
+pub(crate) mod updates;
 mod viewport;
 
 pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()> {
@@ -18,6 +19,7 @@ pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()>
         app.new(|cx| Editor::new(Start::Blank, w, cx))
     })?;
     h.draw();
+    updates::exercise(h, home)?;
     transfer::exercise(h, home)?;
     inline_styles(h);
     paragraphs(h);
