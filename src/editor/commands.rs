@@ -807,7 +807,10 @@ impl Editor {
     fn navigation(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.comparing() {
             if matches!(id, "plain-compare" | "escape") {
-                self.close_plain_compare(w);
+                if self.close_plain_compare(w) {
+                    // The writing page still has its pre-comparison width.
+                    self.anchor_scroll();
+                }
                 return true;
             }
             return self.disabled(id);

@@ -2,6 +2,7 @@ use super::*;
 use std::path::Path;
 
 mod alignment;
+mod anchor;
 mod entry;
 mod stale;
 
@@ -11,6 +12,15 @@ fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
     })?;
     h.draw();
     Ok(())
+}
+
+fn resize(h: &mut Harness, width: f32) {
+    h.cx.update_window(h.win.into(), |_, w, cx| {
+        w.resize(size(px(width), px(700.)));
+        w.bounds_changed(cx);
+    })
+    .unwrap();
+    h.draw();
 }
 
 fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
@@ -32,6 +42,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
     entry::run(h, home)?;
     alignment::run(h, home)?;
+    anchor::run(h)?;
     stale::run(h, home)?;
     h.win = original;
     Ok(())
