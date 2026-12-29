@@ -4,6 +4,7 @@ use std::path::Path;
 mod alignment;
 mod anchor;
 mod entry;
+mod groups;
 mod menu;
 mod source;
 mod stale;
@@ -45,6 +46,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     entry::run(h, home)?;
     menu::run(h, home)?;
     alignment::run(h, home)?;
+    groups::run(h)?;
     anchor::run(h)?;
     source::run(h, home)?;
     stale::run(h, home)?;
