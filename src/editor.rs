@@ -1374,7 +1374,21 @@ impl Render for Editor {
                 canvas(
                     |_, _, _| (),
                     move |bounds, _, w, cx| {
-                        if !this.read(cx).comparing() {
+                        if this.read(cx).comparing() {
+                            // On window exit GPUI clears the hit test before element listeners run.
+                            let editor = this.clone();
+                            w.on_mouse_event(move |_: &gpui::MouseExitEvent, phase, _, cx| {
+                                if phase == gpui::DispatchPhase::Bubble {
+                                    editor.update(cx, |ui, cx| {
+                                        if let Some(view) = &mut ui.plain_compare
+                                            && view.hover(None)
+                                        {
+                                            cx.notify();
+                                        }
+                                    });
+                                }
+                            });
+                        } else {
                             w.handle_input(
                                 &focus,
                                 ElementInputHandler::new(bounds, this.clone()),

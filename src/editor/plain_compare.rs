@@ -31,6 +31,7 @@ pub(super) struct Comparison {
     rendered: PlainPane,
     source: PlainPane,
     pairs: Vec<MarkdownPair>,
+    pointer: Option<(f32, f32)>,
     selection: Selection,
     scroll: f32,
     reading: Option<(ReadingPoint, f32)>,
@@ -100,6 +101,7 @@ impl Editor {
             rendered: PlainPane::default(),
             source: PlainPane::default(),
             pairs: Vec::new(),
+            pointer: None,
             selection: Selection::default(),
             scroll: 0.,
             reading: Some((ReadingPoint::Text(pos), y)),
@@ -212,7 +214,32 @@ impl Comparison {
         pairs.get(i)?.rendered.contains(&y).then_some(i)
     }
 
+    fn hovered(&self) -> Option<usize> {
+        let (x, y) = self.pointer?;
+        let page_y = y - self.rendered.area.y + self.scroll;
+        if self.rendered.area.contains(x, y)
+            && let Some(i) = Self::preview_block(&self.pairs, page_y)
+        {
+            return Some(i);
+        }
+        if self.source.area.contains(x, y) {
+            let i = self.pairs.partition_point(|p| p.source.end <= page_y);
+            return self.pairs.get(i)?.source.contains(&page_y).then_some(i);
+        }
+        None
+    }
+
+    pub(super) fn hover(&mut self, pointer: Option<(f32, f32)>) -> bool {
+        let old = self.hovered();
+        self.pointer = pointer;
+        old != self.hovered()
+    }
+
     pub(super) fn wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
+        // Momentum events can continue after the pointer has left the window.
+        if self.pointer.is_some() {
+            self.pointer = Some((x, y));
+        }
         if self.contains(x, y) {
             let (preview, source) = if self.stacked() {
                 let preview =
@@ -332,6 +359,19 @@ impl Comparison {
             self.scroll = pane.area.y + page_y - y;
         }
         self.clamp_scroll();
+        if let Some(i) = self.hovered() {
+            let pair = &self.pairs[i];
+            let tint = mix(theme.bg, theme.select, 0.24);
+            for (area, rows) in [
+                (self.rendered.area, &pair.rendered),
+                (self.source.area, &pair.source),
+            ] {
+                let y = area.y + rows.start - self.scroll;
+                b.clip(area, |b| {
+                    b.fill(Rect::new(area.x, y, area.w, rows.end - rows.start), tint);
+                });
+            }
+        }
         let gutter = self.source.page.first_x - 10.;
         if stacked {
             b.center(
