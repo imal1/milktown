@@ -22,7 +22,7 @@ fn check_return(h: &mut Harness) {
     });
 }
 
-fn replace_on_disk(h: &mut Harness, path: &Path, text: &str) -> anyhow::Result<()> {
+pub(super) fn replace_on_disk(h: &mut Harness, path: &Path, text: &str) -> anyhow::Result<()> {
     let replacement = path.with_extension("tmp");
     fs::write(&replacement, text)?;
     fs::rename(replacement, path)?;
