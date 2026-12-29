@@ -162,3 +162,20 @@ pub(crate) fn pick(h: &mut Harness, action: &str, paths: &[&Path]) {
     h.apply(|ed, w, cx| ed.tick(w, cx));
     h.draw();
 }
+
+/// Fail if an action tries to present a native Save As panel.
+pub(crate) fn without_save_panel<R>(h: &mut Harness, action: impl FnOnce(&mut Harness) -> R) -> R {
+    assert!(MainThreadMarker::new().is_some());
+    assert_eq!(
+        std::env::var("MILKTOWN_TEST_CLIPBOARD").as_deref(),
+        Ok("isolated")
+    );
+    h.apply(|_, w, _| assert_eq!(mac::invoke(Some(w), "window", json!({})), 0));
+    CHOICE.take();
+    let _save = Factory::replace(class!(NSSavePanel), sel!(savePanel));
+    let result = action(h);
+    // mt_submit queues panel presentation on the AppKit main thread.
+    mac::call("pump", json!({"seconds":0.02}));
+    assert!(!CHOICE.take().done, "unexpected Save As panel");
+    result
+}

@@ -16,6 +16,7 @@ mod jump;
 mod menu;
 mod narrow;
 mod network;
+mod recovery;
 mod selection;
 mod selection_jump;
 mod source;
@@ -56,6 +57,7 @@ fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
 
 pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
+    recovery::run(h, home)?;
     entry::run(h, home)?;
     menu::run(h, home)?;
     appearance::run(h, home)?;
