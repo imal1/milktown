@@ -1,6 +1,7 @@
 use super::*;
 use std::path::Path;
 
+mod alignment;
 mod entry;
 
 fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
@@ -11,9 +12,25 @@ fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
+    h.cx.update_window(h.win.into(), |_, w, cx| {
+        w.dispatch_event(
+            PlatformInput::Scroll(gpui::ScrollEvent {
+                position: point(px(x), px(y)),
+                delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-pixels))),
+                ..Default::default()
+            }),
+            cx,
+        );
+    })
+    .unwrap();
+    h.draw();
+}
+
 pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     let original = h.win;
     entry::run(h, home)?;
+    alignment::run(h, home)?;
     h.win = original;
     Ok(())
 }

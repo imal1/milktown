@@ -925,13 +925,14 @@ impl Editor {
     pub(super) fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.tip_pending = false;
         self.tooltip = None;
-        if self.comparing() {
-            return;
-        }
         let delta = e.delta.pixel_delta(px(26.));
         let dy = f32::from(delta.y);
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
-        if self.overlay.popup.is_some() {
+        if self.overlay.dialog.is_none()
+            && let Some(compare) = self.plain_compare.as_mut()
+        {
+            compare.wheel(x, y, dy);
+        } else if self.overlay.popup.is_some() {
             self.popup_target(x, y, "", true);
             let pop = self.overlay.popup.as_mut().unwrap();
             pop.open_after = None;
