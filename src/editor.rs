@@ -1078,6 +1078,9 @@ impl Editor {
         {
             cx.notify();
         }
+        if self.plain_compare.as_mut().is_some_and(|view| view.tick(w)) {
+            cx.notify();
+        }
         if self.media.tick(w) {
             self.layout_dirty = true;
             cx.notify()
