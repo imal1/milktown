@@ -145,7 +145,7 @@ struct Previous {
     picture: usize,
 }
 impl Page {
-    fn matches_layout(&self, engine: &Typesetter, width: f32) -> bool {
+    pub(crate) fn matches_layout(&self, engine: &Typesetter, width: f32) -> bool {
         self.width == width
             && self
                 .flow

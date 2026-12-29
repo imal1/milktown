@@ -19,6 +19,7 @@ use std::{
 
 #[path = "fixtures/inline.rs"]
 mod inline;
+mod plain_compare;
 
 struct Harness {
     cx: HeadlessAppContext,
@@ -197,6 +198,7 @@ fn main() -> anyhow::Result<()> {
         std::env::set_var("MILKTOWN_TEST_CLIPBOARD", "isolated")
     }
     let mut h = Harness::new();
+    plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
     assert_eq!(mac::call("services-install", json!({})), true);
     mac::call("copy", json!({"text":"# 来自服务 🍃"}));

@@ -29,6 +29,7 @@ impl Render for FilePreview {
 impl Editor {
     pub(super) fn draggable_rows(&self) -> Vec<gpui::AnyElement> {
         if !self.side.open
+            || self.plain_compare.is_some()
             || self.settings
             || self.overlay.dialog.is_some()
             || self.overlay.popup.is_some()
@@ -208,6 +209,9 @@ impl Editor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.plain_compare.is_some() {
+            return;
+        }
         self.drag = None;
         self.field = None;
         let point = w.mouse_position();

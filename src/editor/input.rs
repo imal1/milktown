@@ -37,7 +37,7 @@ impl EntityInputHandler for Editor {
         })
     }
     fn set_selected_text_range(&mut self, r: Range<usize>, w: &mut Window, cx: &mut Context<Self>) {
-        if self.file_list_focused() {
+        if self.comparing() || self.file_list_focused() {
             return;
         }
         let d = self.active_mut();
@@ -58,6 +58,9 @@ impl EntityInputHandler for Editor {
         d.marked.clone().map(|r| d.utf16_range(r))
     }
     fn unmark_text(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.comparing() {
+            return;
+        }
         self.active_mut().unmark();
         self.changed(true, w, cx)
     }
@@ -144,7 +147,8 @@ impl Editor {
     pub(super) fn input_blocked(&self) -> bool {
         self.active().readonly
             || self.file_list_focused()
-            || self.field.is_none() && (self.overlay.dialog.is_some() || self.settings)
+            || self.field.is_none()
+                && (self.plain_compare.is_some() || self.overlay.dialog.is_some() || self.settings)
     }
     pub(super) fn literal_context(&self) -> bool {
         let p = self.doc.cursor();
@@ -519,6 +523,21 @@ impl Editor {
         self.reset_blink();
         w.focus(&self.focus, cx);
         cx.notify();
+        if self.overlay.dialog.is_none()
+            && let Some((preview, source)) = self.plain_pages()
+        {
+            if !preview.area.contains(x, y)
+                && !source.area.contains(x, y)
+                && e.button == MouseButton::Left
+            {
+                if e.click_count == 2 {
+                    w.zoom_window()
+                } else {
+                    w.start_window_move()
+                }
+            }
+            return;
+        }
         let mut id = self.hit_id(x, y);
         if self
             .overlay
@@ -788,6 +807,10 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
+        if self.comparing() {
+            self.mouse = (x, y);
+            return;
+        }
         let top = self.mouse.1 < 41.;
         let crossing = self.side.open
             && (0.0..self.side.width).contains(&self.mouse.0)
@@ -902,6 +925,9 @@ impl Editor {
     pub(super) fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.tip_pending = false;
         self.tooltip = None;
+        if self.comparing() {
+            return;
+        }
         let delta = e.delta.pixel_delta(px(26.));
         let dy = f32::from(delta.y);
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
@@ -959,6 +985,7 @@ impl Editor {
     ) {
         if self.settings
             || self.overlay.dialog.is_some()
+            || self.plain_compare.is_some()
             || self.drop_external_in_tree(paths, w, cx)
         {
             return;

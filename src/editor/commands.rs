@@ -75,6 +75,9 @@ impl Editor {
         }
     }
     pub(super) fn disabled(&self, id: &str) -> bool {
+        if self.comparing() {
+            return !self.plain_command_enabled(id);
+        }
         if self.settings
             && !(menus::APP
                 .iter()
@@ -802,6 +805,13 @@ impl Editor {
         }
     }
     fn navigation(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.comparing() {
+            if matches!(id, "plain-compare" | "escape") {
+                self.close_plain_compare(w);
+                return true;
+            }
+            return self.disabled(id);
+        }
         if id == "escape" || id == "cancel" {
             if self
                 .overlay
@@ -891,7 +901,7 @@ impl Editor {
                     }
                     return true;
                 }
-                "save" | "save-as" | "close" | "source" | "quit" | "readonly" => {
+                "save" | "save-as" | "close" | "source" | "plain-compare" | "quit" | "readonly" => {
                     self.finish_language(None, w, cx)
                 }
                 _ => (),
@@ -1865,6 +1875,7 @@ impl Editor {
             | "hide" | "hideothers" | "showall" | "about" => {
                 mac::invoke(Some(w), "cmd", json!({"cmd":id}));
             }
+            "plain-compare" if !self.modes.source => self.open_plain_compare(),
             "source" => {
                 self.anchor_scroll();
                 self.modes.source = !self.modes.source;

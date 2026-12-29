@@ -31,7 +31,7 @@ const EXTRAS: [&str; 4] = ["sidebar", "source", "new-tab", "emoji"];
 
 impl Editor {
     fn touch_block(&self) -> &'static str {
-        if self.field.is_some() || self.overlay.dialog.is_some() {
+        if self.field.is_some() || self.overlay.dialog.is_some() || self.plain_compare.is_some() {
             return "";
         }
         let row = &self.doc.index.lines[self.doc.line(self.doc.cursor())];
