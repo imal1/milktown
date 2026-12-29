@@ -23,6 +23,8 @@ pub(super) struct Comparison {
     rendered: PlainPane,
     source: PlainPane,
     scroll: f32,
+    reading: Option<(usize, f32)>,
+    reading_source: bool,
 }
 
 impl Editor {
@@ -68,12 +70,21 @@ impl Editor {
         self.hover.clear();
         self.tooltip = None;
         self.tip_pending = false;
+        let mut pos = self.doc.cursor();
+        let dy = self.view.y - self.scroll;
+        let caret = self.page.caret(pos).slide(self.view.x - self.scroll_x, dy);
+        if !caret.intersects(self.view) {
+            pos = self.page.hit(self.scroll_x, self.scroll + 5.);
+        }
+        let y = self.page.caret(pos).y + dy;
         self.plain_compare = Some(Box::new(Comparison {
             doc: self.doc.read_only_snapshot(),
             path: self.file.path.clone(),
             rendered: PlainPane::default(),
             source: PlainPane::default(),
             scroll: 0.,
+            reading: Some((pos, y)),
+            reading_source: false,
         }));
     }
 
@@ -109,8 +120,13 @@ impl Comparison {
 
     pub(super) fn wheel(&mut self, x: f32, y: f32, dy: f32) {
         if self.rendered.area.contains(x, y) || self.source.area.contains(x, y) {
+            let old = self.scroll;
             self.scroll -= dy;
             self.clamp_scroll();
+            if self.scroll != old {
+                self.reading = None;
+                self.reading_source = self.source.area.contains(x, y);
+            }
         }
     }
 
@@ -160,11 +176,36 @@ impl Comparison {
                 .page
                 .matches_layout(&markdown, self.source.area.w)
         {
+            // Capture once after scrolling. Re-sampling a new wrap on each
+            // resize would gradually drift away from the original character.
+            let (pos, y) = *self.reading.get_or_insert_with(|| {
+                // Prefer the pane scrolled by the reader, unless the other
+                // pane has content where this one has alignment space.
+                let at_top = |page: &Page| {
+                    let top = self.scroll + 5.;
+                    let pos = page.hit(0., top);
+                    let rect = page.caret(pos);
+                    let gap = (rect.y - top).max(top - rect.bottom()).max(0.);
+                    (gap, (pos, bar + rect.y - self.scroll))
+                };
+                let (left_gap, left) = at_top(&self.rendered.page);
+                let (right_gap, right) = at_top(&self.source.page);
+                if left_gap != right_gap {
+                    self.reading_source = right_gap < left_gap;
+                }
+                if self.reading_source { right } else { left }
+            });
             self.rendered.page = preview.build(self.rendered.area.w);
             self.source.page = markdown.build(self.source.area.w);
             self.rendered
                 .page
                 .align_markdown(&mut self.source.page, &self.doc.index);
+            let pane = if self.reading_source {
+                &self.source
+            } else {
+                &self.rendered
+            };
+            self.scroll = pane.area.y + pane.page.caret(pos).y - y;
         }
         self.clamp_scroll();
         for (pane, title) in [
