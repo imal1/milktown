@@ -825,11 +825,6 @@ impl Editor {
                 view.copy();
                 return true;
             }
-            if id == "source" {
-                self.close_plain_compare(w);
-                // Let the normal source toggle keep the live document's selection.
-                return false;
-            }
             if matches!(id, "plain-compare" | "escape") {
                 if self.close_plain_compare(w) {
                     // The writing page still has its pre-comparison width.
@@ -1910,7 +1905,14 @@ impl Editor {
                 self.open_plain_compare(from_source);
             }
             "source" => {
-                self.anchor_scroll();
+                if let Some(selection) = self.close_plain_for_source(w) {
+                    // Entering comparison from source can leave a scroll anchor pending.
+                    self.selection_to_restore = None;
+                    self.doc.select(selection);
+                    self.changed(false, w, cx);
+                } else {
+                    self.anchor_scroll();
+                }
                 self.modes.source = !self.modes.source;
                 self.doc.missing_cell = None;
                 if !self.modes.source && self.doc.sel.empty() {

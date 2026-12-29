@@ -107,6 +107,11 @@ impl Editor {
         }));
     }
 
+    pub(super) fn close_plain_for_source(&mut self, w: &mut Window) -> Option<Selection> {
+        let selection = self.plain_compare.as_ref()?.selection;
+        (self.close_plain_compare(w) && !selection.empty()).then_some(selection)
+    }
+
     /// Return true only when a position from the comparison is still valid.
     pub(super) fn close_plain_compare(&mut self, w: &mut Window) -> bool {
         self.plain_compare.take().is_some_and(|mut view| {
