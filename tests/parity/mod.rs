@@ -6,6 +6,7 @@ use serde_json::json;
 
 mod files;
 pub(crate) mod files_picker;
+pub(crate) mod layout;
 mod lookup;
 mod navigation;
 mod settings;
@@ -19,6 +20,7 @@ pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()>
         app.new(|cx| Editor::new(Start::Blank, w, cx))
     })?;
     h.draw();
+    layout::exercise(h, home)?;
     updates::exercise(h, home)?;
     transfer::exercise(h, home)?;
     inline_styles(h);

@@ -207,6 +207,13 @@ fn main() -> anyhow::Result<()> {
         parity::updates::child(&home)?;
         return Ok(fs::remove_dir_all(home)?);
     }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--layout-fonts")
+    {
+        parity::layout::fallback_font_input();
+        return Ok(fs::remove_dir_all(home)?);
+    }
     let mut h = Harness::new();
     plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
