@@ -532,6 +532,16 @@ impl Editor {
                 } else {
                     w.start_window_move()
                 }
+            } else if e.button == MouseButton::Left && e.click_count == 2 {
+                if let Some(pos) = view.text_at(x, y)
+                    && self.close_plain_compare(w)
+                {
+                    // Discard the old scroll anchor left by source mode or zoom.
+                    self.selection_to_restore = None;
+                    self.preferred = None;
+                    self.doc.to(pos, false);
+                    self.changed(false, w, cx);
+                }
             } else if e.button == MouseButton::Left && view.select_source(x, y, false) {
                 view.hover(None);
                 self.drag = Some("plain-select".into());

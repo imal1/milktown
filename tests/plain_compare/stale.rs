@@ -9,7 +9,7 @@ fn check_snapshot(h: &mut Harness, expected: &str) {
     });
 }
 
-fn check_return(h: &mut Harness) {
+pub(super) fn check_return(h: &mut Harness) {
     h.apply(|ed, _, _| {
         assert!(ed.plain_pages().is_none() && !ed.modes.source);
         assert_eq!(
