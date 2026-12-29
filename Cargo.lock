@@ -2911,6 +2911,7 @@ name = "milktown"
 version = "2.1.0"
 dependencies = [
  "anyhow",
+ "block2 0.6.2",
  "gpui-fast",
  "gpui-fast-platform",
  "image",
