@@ -24,8 +24,8 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
         open(h, Start::Path(path.clone()))?;
         h.act("set:autoSave:true");
         h.key("cmd-down");
-        // Enter halfway through the idle delay. The next two file checks
-        // straddle the original deadline, before a restarted timer would fire.
+        // Enter partway through the idle delay. The first check should save
+        // on the original schedule even if the window took a while to draw.
         h.text("大");
         std::thread::sleep(Duration::from_millis(380));
         h.text("雨");
@@ -37,10 +37,9 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
             selection::drag(h, 0, "# 草稿".len());
         }
         assert_eq!(fs::read_to_string(&path)?, disk);
-        poll(h);
-        assert_eq!(fs::read_to_string(&path)?, disk);
         assert!(h.apply(|ed, _, _| ed.doc.dirty()));
         std::thread::sleep(Duration::from_millis(740));
+        assert_eq!(fs::read_to_string(&path)?, disk);
         poll(h);
         assert_eq!(fs::read_to_string(&path)?, saved);
         if compare {
@@ -55,7 +54,22 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
             assert!(ed.doc.sel.head < ed.doc.sel.anchor && !ed.doc.dirty());
             assert!(ed.visible_notice().is_none());
         });
-        h.text("晴");
+        // Let another file check become due, then deliver it with fresh input
+        // in one GPUI update, before rendering can consume the idle delay.
+        std::thread::sleep(Duration::from_millis(740));
+        h.apply(|ed, w, cx| {
+            ed.replace_text_in_range(None, "晴", w, cx);
+            if compare {
+                ed.command("plain-compare", w, cx);
+            }
+            ed.tick(w, cx);
+        });
+        h.draw();
+        assert_eq!(fs::read_to_string(&path)?, saved);
+        assert!(h.apply(|ed, _, _| ed.plain_pages().is_some() == compare && ed.doc.dirty()));
+        if compare {
+            h.key("escape");
+        }
         assert_eq!(h.source(), "# 草稿  \r\n\r\n今日晴");
         h.key("cmd-z");
         assert_eq!(h.source(), saved);
