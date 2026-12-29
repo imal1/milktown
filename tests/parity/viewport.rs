@@ -126,6 +126,9 @@ pub(super) fn exercise(h: &mut Harness) {
     assert_eq!(h.source(), SHORT);
     h.pass("table_vertical_navigation_and_right_click_create_missing_cell_only_on_input");
 
+    horizontal_table_navigation(h);
+    table_separator_selection(h);
+
     let bounds = |h: &mut Harness| {
         h.apply(|ed, w, cx| ed.bounds_for_range(0..4, Bounds::default(), w, cx).unwrap())
     };
@@ -250,4 +253,61 @@ pub(super) fn exercise(h: &mut Harness) {
     );
     assert_eq!(h.source(), "Text on a line.\n\n".repeat(100));
     h.pass("drag_past_viewport_scrolls_and_extends_selection_without_moving_text");
+}
+
+fn horizontal_table_navigation(h: &mut Harness) {
+    const SHORT: &str = "| A | B | C |\n|---|---|---|\n| 1 |\n| 2 |\n| 3 |";
+    h.key("cmd-a");
+    h.text(SHORT);
+    let first = SHORT.find("1 |").unwrap() + 1;
+    for (keys, target, replacement) in [
+        (&["right", "left"][..], "| 1 |", "| 1茶 |"),
+        (&["right", "right", "left"][..], "| 1 |", "| 1 | 茶 |"),
+        (&["right", "right", "right"][..], "| 2 |", "| 茶2 |"),
+    ] {
+        h.act(&format!("goto:{first}"));
+        for key in keys {
+            h.key(key);
+        }
+        assert_eq!(h.source(), SHORT);
+        h.text("茶");
+        assert_eq!(h.source(), SHORT.replace(target, replacement), "{keys:?}");
+        h.key("cmd-z");
+        assert_eq!(h.source(), SHORT);
+    }
+
+    h.act(&format!("goto:{}", SHORT.find("3 |").unwrap() + 1));
+    h.key("right");
+    h.key("right");
+    h.key("right");
+    assert_eq!(h.source(), SHORT);
+    h.text("末");
+    assert_eq!(h.source(), SHORT.replace("| 3 |", "| 3 |   | 末 |"));
+    h.key("cmd-z");
+    assert_eq!(h.source(), SHORT);
+    h.pass("horizontal_arrows_visit_missing_cells_and_stop_at_the_last_column");
+}
+
+fn table_separator_selection(h: &mut Harness) {
+    const TABLE: &str = "| A | B |\n|---|---|\n| 1 | 2 |";
+    h.key("cmd-a");
+    h.text(TABLE);
+    h.key("cmd-/");
+    h.act("goto:4");
+    h.key("shift-right");
+    h.key("cmd-/");
+    assert_eq!(h.selected(), "|");
+    h.key("backspace");
+    assert_eq!(h.source(), TABLE);
+
+    // A platform text range uses the original UTF-16 text, including the alignment row.
+    let rule = TABLE.find("---").unwrap();
+    h.apply(|ed, w, cx| ed.set_selected_text_range(rule..rule, w, cx));
+    h.draw();
+    h.key("right");
+    h.text("茶");
+    assert_eq!(h.source(), TABLE.replace("| 1 |", "| 茶1 |"));
+    h.key("cmd-z");
+    assert_eq!(h.source(), TABLE);
+    h.pass("rich_table_keeps_source_selected_separator_and_moves_off_alignment_row");
 }
