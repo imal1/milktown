@@ -16,6 +16,10 @@ mod native_input;
 mod native_menus;
 #[path = "lifecycle/print.rs"]
 mod native_print;
+#[path = "lifecycle/services.rs"]
+mod native_services;
+#[path = "lifecycle/startup.rs"]
+mod startup;
 
 fn windows(app: &App) -> Vec<WindowHandle<Editor>> {
     app.windows()
@@ -811,7 +815,13 @@ async fn verify_restore(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
 fn main() -> anyhow::Result<()> {
     let dir =
         PathBuf::from(std::env::var_os("MILKTOWN_HOME").context("pass a fresh MILKTOWN_HOME")?);
+    if std::env::var_os("MILKTOWN_TEST_STARTUP").is_some() {
+        native_services::watch_launch(&dir)?;
+        startup::run();
+        return Ok(());
+    }
     let restore = std::env::var_os("MILKTOWN_TEST_RELAUNCH").is_some();
+    let services = std::env::var_os("MILKTOWN_TEST_SERVICES").is_some();
     if !restore {
         fs::create_dir(&dir)?;
         fs::write(dir.join("Launch.md"), "# 最初草稿")?;
@@ -825,12 +835,19 @@ fn main() -> anyhow::Result<()> {
         let mut prefs = Prefs::load(false);
         prefs.set("online", false);
         prefs.set("autoSave", false);
+        if services {
+            prefs.set("autoUpdate", false);
+            prefs.set("spell", false);
+            prefs.set("recent", false);
+        }
         cx.set_global(Runtime::new(prefs.clone(), false));
         milktown::editor::track_closed_windows(cx);
         mac::call("services-install", json!({}));
         menus::keys(cx);
         menus::idle(cx, &prefs);
-        if restore {
+        if services {
+            launch(cx, Start::Path(dir.join("Launch.md")), 0);
+        } else if restore {
             assert!(restore_session(cx, Default::default()))
         } else {
             assert_eq!(
@@ -843,7 +860,9 @@ fn main() -> anyhow::Result<()> {
         }
         cx.activate(true);
         cx.spawn(async move |app| {
-            let outcome = if restore {
+            let outcome = if services {
+                native_services::run(app, dir).await
+            } else if restore {
                 verify_restore(app, dir).await
             } else {
                 exercise(app, dir).await
