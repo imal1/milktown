@@ -1915,6 +1915,12 @@ impl Typesetter<'_> {
         self.reflow(width, Page::default())
     }
     pub fn reflow(&mut self, width: f32, previous: Page) -> Page {
+        self.reflow_page(width, previous, false)
+    }
+    pub(crate) fn build_markdown(&mut self, width: f32) -> Page {
+        self.reflow_page(width, Page::default(), true)
+    }
+    fn reflow_page(&mut self, width: f32, previous: Page, fit_numbers: bool) -> Page {
         use Picture::*;
         let mut previous = if previous.matches_layout(self, width) {
             if previous.movement_only(self) {
@@ -1981,7 +1987,11 @@ impl Typesetter<'_> {
         if let Some(p) = &previous {
             out.art.reserve(p.art.len())
         }
-        let indent = if src {
+        let source_size = pt * 0.91;
+        let number_size = source_size * 0.86;
+        let indent = if fit_numbers {
+            self.markdown_indent(number_size)
+        } else if src {
             57.
         } else {
             ((width - (t.width - 2. * t.side_padding) * zoom) / 2.)
@@ -2068,14 +2078,14 @@ impl Typesetter<'_> {
             };
             let area = Rect::new(indent, y, max, lh);
             if src {
-                let size = pt * 0.91;
+                let size = source_size;
                 let line = (size * 1.55).round();
                 out.add(
                     Rect::new(5., y, indent - 18., line),
                     Text(
                         (n + 1).to_string(),
                         if n == active { t.fg } else { t.muted },
-                        size * 0.86,
+                        number_size,
                         false,
                     ),
                 );

@@ -145,7 +145,6 @@ impl Comparison {
         let h = screen.h - bar;
         self.rendered.area = Rect::new(0., bar, mid, h);
         self.source.area = Rect::new(mid, bar, screen.w - mid, h);
-        b.fill(Rect::new(mid, bar, 47., h), theme.block);
         let mut preview = Typesetter {
             window: b.w,
             doc: &self.doc,
@@ -196,7 +195,7 @@ impl Comparison {
                 if self.reading_source { right } else { left }
             });
             self.rendered.page = preview.build(self.rendered.area.w);
-            self.source.page = markdown.build(self.source.area.w);
+            self.source.page = markdown.build_markdown(self.source.area.w);
             self.rendered
                 .page
                 .align_markdown(&mut self.source.page, &self.doc.index);
@@ -208,6 +207,10 @@ impl Comparison {
             self.scroll = pane.area.y + pane.page.caret(pos).y - y;
         }
         self.clamp_scroll();
+        b.fill(
+            Rect::new(mid, bar, self.source.page.first_x - 10., h),
+            theme.block,
+        );
         for (pane, title) in [
             (&mut self.rendered, prefs.tr("Preview", "排版")),
             (&mut self.source, prefs.tr("Markdown", "原文")),
