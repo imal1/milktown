@@ -14,6 +14,7 @@ mod images;
 mod jump;
 mod menu;
 mod narrow;
+mod network;
 mod selection;
 mod selection_jump;
 mod source;
@@ -72,6 +73,20 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     selection_jump::run(h, home)?;
     jump::run(h, home)?;
     hidden::run(h, home)?;
+    h.win = original;
+    Ok(())
+}
+
+// This case shares the loopback server with the editor's remote image tests.
+pub(super) fn remote_images(
+    h: &mut Harness,
+    home: &Path,
+    base: &str,
+    requests: &std::sync::atomic::AtomicUsize,
+    release: &std::sync::mpsc::Sender<()>,
+) -> anyhow::Result<()> {
+    let original = h.win;
+    network::run(h, home, base, requests, release)?;
     h.win = original;
     Ok(())
 }

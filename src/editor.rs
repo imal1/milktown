@@ -1289,6 +1289,8 @@ impl Editor {
             self.page = engine.reflow(self.view.w, std::mem::take(&mut self.page));
             self.layout_dirty = false;
         }
+        // A return can reuse the whole page without a media pass.
+        self.media.resuming_writer = false;
         if let Some((pos, dy)) = self.selection_to_restore.take() {
             self.scroll = self.page.caret(pos).y - dy;
         } else if self.need_caret {
