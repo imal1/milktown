@@ -9,6 +9,7 @@ mod entry;
 mod groups;
 mod hover;
 mod images;
+mod jump;
 mod menu;
 mod narrow;
 mod selection;
@@ -66,6 +67,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     stale::run(h, home)?;
     source_jump::run(h, home)?;
     selection_jump::run(h, home)?;
+    jump::run(h, home)?;
     h.win = original;
     Ok(())
 }
