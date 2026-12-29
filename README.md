@@ -53,6 +53,21 @@ python3 tools/acceptance.py
 
 签名前会在应用包中记录产品源码及构建输入的摘要。`scripts/bench.sh` 在独立目录运行固定文稿和八组压力测试。完成测试、离屏绘制、局部对照和性能测试后，`tools/acceptance.py` 会检查主程序散列及各项报告的构建标识，生成 `dist/验收报告.md` 和 `dist/Milktown-checks.zip`。后者包含生成的画面、布局、导出样本及检查明细，不含 Typora 原图。加 `--record` 可同步更新源码文档中的测量结果。
 
+### 全项目行覆盖率
+
+在上述开发环境中另需 Node.js 24 或更新版本、npm 和 Pandoc。先安装项目指定工具链对应的 LLVM 工具，再运行覆盖率检查。已有本次源码构建的签名包时可用 `bash scripts/coverage.sh --existing`。
+
+```sh
+rustup component add llvm-tools-preview
+bash scripts/coverage.sh
+```
+
+检查复用 `scripts/test.sh`、离屏截图和性能测试场景，分别用 Rust LLVM、Apple Clang 采集应用和原生桥接层的执行记录，并用 Istanbul 记录离屏 WKWebView 实际运行的脚本。只有测试用调试构建会插桩。签名包、离线可复现构建、视觉对照和正式性能数据仍按原流程独立验证。
+
+统计范围与自研产品一致，涵盖 `src/**/*.rs`（含应用入口）、`native/` 和 `assets/*.js`。Rust 以应用二进制的可执行行清单为准，原生代码以未启用 WebKit 测试钩子的编译结果为准。合并测试执行到的产品行时，同一文件同一行只计一次。测试本身、构建工具、第三方库和不含可执行行的声明或样式不计入分母。全项目和原文对照模块（`src/editor/plain_compare.rs`、`src/layout/compare.rs` 及其同名子目录）各自要求行覆盖率至少为 98%，以未取整的行数判断。缺失源码记录、空报告或任一项未达标都会导致失败。
+
+在 `target/checks/coverage` 查看 `summary.txt`、合并后的 `lcov.info` 和按文件列出的未覆盖行 `missing.json`。设置了 `BB_THREAD_STORAGE` 时使用该目录下的 `coverage`。GitHub Actions 对所有拉取请求和 `main` 的推送执行验收与覆盖率检查，也可手动运行。
+
 ## 数据与扩展
 
 - 可设置启动时打开指定文件夹，或恢复上次退出前的窗口和标签。macOS 系统偏好允许重新打开窗口时也会恢复。启用最近记录后，窗口恢复数据保存在 `Session.json`，只记路径、窗口布局、光标、选区和显示模式。清除最近文件会清空已记录的会话。

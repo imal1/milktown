@@ -1,0 +1,64 @@
+name: Milktown verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Apple Silicon acceptance and coverage
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Check the platform and install test tools
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swift -e 'import Metal; guard let device = MTLCreateSystemDefaultDevice() else { fatalError("Metal is required") }; print(device.name)'
+          rustup toolchain install 1.101.0 --profile minimal --target aarch64-apple-darwin --component rustfmt,clippy,llvm-tools-preview
+          rustc --version
+          cargo fmt --version
+          cargo clippy --version
+          brew install pandoc
+          pandoc --version
+      - name: Signed release, editor, GPUI, AppKit and offline exports
+        id: tests
+        run: bash scripts/test.sh
+      - name: Verify a clean rebuild of the standalone source package
+        run: bash scripts/reproduce.sh --existing
+      - name: Compare offscreen frames with the pinned Typora references
+        run: |
+          bash scripts/capture.sh
+          bash scripts/compare.sh --download
+      - name: Benchmark and validate evidence against the signed build
+        run: |
+          bash scripts/bench.sh
+          python3 tools/acceptance.py
+      - name: Require 98% executable line coverage for the product and plain compare
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        run: bash scripts/coverage.sh --existing
+      - name: Retain test and coverage evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: milktown-verification
+          path: |
+            target/checks/tests.xml
+            target/checks/coverage/lcov.info
+            target/checks/coverage/missing.json
+            target/checks/coverage/summary.txt
+            dist/verified.json
+            dist/reproduction.json
+            dist/Milktown-checks.zip
