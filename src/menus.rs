@@ -476,6 +476,13 @@ group!(
         "cmd-/",
         "chevron.left.forwardslash.chevron.right"
     ),
+    (
+        "plain-compare",
+        "Compare with Source",
+        "原文对照",
+        "cmd-alt-/",
+        "rectangle.split.2x1"
+    ),
     ("focus", "Focus Mode", "专注模式", "f8", "scope"),
     (
         "writer",
@@ -1457,7 +1464,6 @@ pub fn keys(cx: &mut App) {
             ("enter", "enter"),
             ("shift-enter", "soft"),
             ("escape", "escape"),
-            ("cmd-alt-/", "plain-compare"),
             ("tab", "tab"),
             ("shift-tab", "backtab"),
             ("cmd-ctrl-f", "fullscreen"),
