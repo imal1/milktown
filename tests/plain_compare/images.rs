@@ -11,7 +11,7 @@ fn bitmap(page: &Page) -> Option<Rect> {
         .map(|art| art.rect)
 }
 
-fn wait_for(h: &mut Harness, what: &str, ready: impl Fn(&Page) -> bool) {
+pub(super) fn wait_for(h: &mut Harness, what: &str, ready: impl Fn(&Page) -> bool) {
     let start = Instant::now();
     while !h.apply(|ed, _, _| {
         let page = ed
@@ -30,7 +30,7 @@ fn wait_for(h: &mut Harness, what: &str, ready: impl Fn(&Page) -> bool) {
 }
 
 // A narrow preview must retain fine detail when expanded back to writing width.
-fn scanline(h: &mut Harness) -> anyhow::Result<Vec<u8>> {
+pub(super) fn scanline(h: &mut Harness) -> anyhow::Result<Vec<u8>> {
     let (r, scale) = h.apply(|ed, w, cx| {
         let rect = if let Some((preview, _)) = ed.plain_pages() {
             preview.screen(bitmap(&preview.page).unwrap())

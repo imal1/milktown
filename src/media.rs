@@ -37,7 +37,10 @@ struct CodeRequest {
 #[derive(Default)]
 pub struct Media {
     images: HashMap<u64, Resource>,
-    pub(crate) snapshot_images: bool,
+    remote_images: HashMap<String, u64>,
+    resumed_images: HashMap<u64, u64>,
+    pub(crate) resuming_writer: bool,
+    snapshot_images: Option<HashMap<String, Resource>>,
     render_style: u64,
     physics: bool,
     scale: f32,
@@ -59,6 +62,17 @@ pub fn hash(v: impl Hash) -> u64 {
     h.finish()
 }
 impl Media {
+    // Borrow ready bitmaps separately from this pane's own images. Retiring
+    // a comparison must never evict the writer's textures or cancel its jobs.
+    pub(crate) fn snapshot_images(&mut self, writer: &Media) {
+        let mut ready = HashMap::new();
+        for (url, key) in &writer.remote_images {
+            if let Some(image @ Resource::Ready { .. }) = writer.images.get(key) {
+                ready.insert(url.clone(), image.clone());
+            }
+        }
+        self.snapshot_images = Some(ready);
+    }
     #[allow(clippy::too_many_arguments)] // Each input is part of the media cache key.
     pub fn request(
         &mut self,
@@ -72,7 +86,7 @@ impl Media {
     ) -> Resource {
         // Snapshot images decode at natural size. Resizing only changes
         // their painted bounds, unlike a newly laid out formula or diagram.
-        let width = if self.snapshot_images && kind == "image" {
+        let width = if self.snapshot_images.is_some() && kind == "image" {
             0
         } else {
             width.max(5.).round() as usize
@@ -82,18 +96,41 @@ impl Media {
         } else {
             self.render_style
         };
-        let key = hash((
+        let mut key = hash((
             kind, data, base, root, width, &t.name, t.fg, t.bg, remote, style,
         ));
+        let network =
+            kind == "image" && (data.starts_with("http://") || data.starts_with("https://"));
+        if network {
+            if !remote || self.snapshot_images.is_some() {
+                return self
+                    .snapshot_images
+                    .as_ref()
+                    .and_then(|ready| ready.get(data))
+                    .cloned()
+                    .unwrap_or_else(|| Resource::Error("Remote images disabled".into()));
+            }
+            // Width and zoom can change during comparison. Link only the
+            // returning layout to the writer's original bitmap or pending job.
+            if let Some(current) = self.remote_images.get_mut(data) {
+                if self.resuming_writer {
+                    self.resumed_images.insert(key, *current);
+                }
+                if let Some(&old) = self.resumed_images.get(&key) {
+                    key = old;
+                }
+                // A quick resize back can display an earlier cached image.
+                *current = key;
+            } else {
+                self.remote_images.insert(data.to_owned(), key);
+            }
+        }
         self.used.insert(key);
         if let Some(r) = self.images.get(&key) {
             return r.clone();
         }
         let (op, args) = if kind == "image" {
-            if data.starts_with("http://") || data.starts_with("https://") {
-                if !remote {
-                    return Resource::Error("Remote images disabled".into());
-                }
+            if network {
                 ("image", json!({"url":data}))
             } else if let Some(path) = local_path(data, base, root) {
                 ("image", json!({"path":path}))
@@ -117,6 +154,9 @@ impl Media {
         Resource::Waiting
     }
     pub fn begin_pass(&mut self, t: &Theme, physics: bool, scale: f32) {
+        if self.resuming_writer {
+            self.resumed_images.clear();
+        }
         self.physics = physics;
         self.scale = scale;
         self.render_style = hash((
@@ -147,6 +187,10 @@ impl Media {
             }
             false
         });
+        self.remote_images
+            .retain(|_, key| self.images.contains_key(key));
+        self.resumed_images
+            .retain(|_, key| self.images.contains_key(key));
         self.queue.retain(|q| self.images.contains_key(&q.key));
     }
     pub fn pending(&self) -> bool {
@@ -200,6 +244,8 @@ impl Media {
                 self.discard.push(image)
             }
         }
+        self.remote_images.clear();
+        self.resumed_images.clear();
         self.used.clear();
         self.previous.clear();
         self.queue.clear();
