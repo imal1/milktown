@@ -63,12 +63,18 @@ pub(super) fn run(h: &mut Harness, _home: &Path) -> anyhow::Result<()> {
             "long/".repeat(32 + n)
         ));
     }
-    long.push_str("文末");
+    long.push_str("|甲|乙|\n|---|---|\n|1|2|\n\n文末");
     open(h, Start::Text(long.clone()))?;
     h.key("cmd-alt-/");
+    let top = h.apply(|ed, _, _| line(ed.plain_pages().unwrap().0, 0).y);
+    scroll(h, 730., 12., 200.);
+    assert_eq!(
+        h.apply(|ed, _, _| line(ed.plain_pages().unwrap().1, 0).y),
+        top
+    );
     for (x, n) in [(210., 6), (730., 18), (210., 38), (730., 54), (210., 10)] {
         let distance = h.apply(|ed, _, _| line(ed.plain_pages().unwrap().1, n).y - 125.);
-        scroll(h, x, distance);
+        scroll(h, x, 250., distance);
         h.apply(|ed, _, _| {
             let (preview, source) = ed.plain_pages().unwrap();
             for pane in [preview, source] {
@@ -82,10 +88,11 @@ pub(super) fn run(h: &mut Harness, _home: &Path) -> anyhow::Result<()> {
             }
         });
     }
-    for (x, distance, n) in [(730., 100_000., 64), (210., -100_000., 0)] {
-        scroll(h, x, distance);
+    for (x, distance, n) in [(730., 100_000., 68), (210., -100_000., 0)] {
+        scroll(h, x, 250., distance);
         h.apply(|ed, _, _| {
             let (preview, source) = ed.plain_pages().unwrap();
+            assert!((line(preview, n).y - line(source, n).y).abs() < 0.1);
             for pane in [preview, source] {
                 assert!(line(pane, n).intersects(pane.area));
             }

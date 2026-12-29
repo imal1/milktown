@@ -12,11 +12,11 @@ fn open(h: &mut Harness, start: Start) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn scroll(h: &mut Harness, x: f32, pixels: f32) {
+fn scroll(h: &mut Harness, x: f32, y: f32, pixels: f32) {
     h.cx.update_window(h.win.into(), |_, w, cx| {
         w.dispatch_event(
             PlatformInput::Scroll(gpui::ScrollEvent {
-                position: point(px(x), px(250.)),
+                position: point(px(x), px(y)),
                 delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-pixels))),
                 ..Default::default()
             }),
