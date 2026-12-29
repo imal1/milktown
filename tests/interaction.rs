@@ -20,6 +20,9 @@ use std::{
 #[path = "fixtures/inline.rs"]
 mod inline;
 
+#[path = "parity/mod.rs"]
+mod parity;
+
 struct Harness {
     cx: HeadlessAppContext,
     win: WindowHandle<Editor>,
@@ -198,6 +201,7 @@ fn main() -> anyhow::Result<()> {
     }
     let mut h = Harness::new();
     escape_completion(&mut h)?;
+    parity::run(&mut h, &home)?;
     assert_eq!(mac::call("services-install", json!({})), true);
     mac::call("copy", json!({"text":"# 来自服务 🍃"}));
     assert_eq!(
