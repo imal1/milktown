@@ -21,7 +21,7 @@ impl Page {
         let mut y = self.positions[0].max(source.positions[0]);
         let mut start = 0;
         while start < index.lines.len() {
-            let end = index.paragraph(start).end;
+            let end = self.markdown_end(index, start);
             let (top, bottom) = self.place_block(start..end, y);
             // Headings may have a theme-specific margin above their first row.
             let (_, source_bottom) = source.place_block(start..end, top);
@@ -30,6 +30,46 @@ impl Page {
         }
         self.height += y - self.flow.offsets[start].2;
         source.height += y - source.flow.offsets[start].2;
+    }
+
+    fn markdown_end(&self, index: &Index, start: usize) -> usize {
+        let quoted = |kind: &Kind| matches!(kind, Kind::Quote | Kind::Alert(_));
+        if quoted(&index.lines[start].kind) {
+            let mut end = start + 1;
+            while end < index.lines.len()
+                && (quoted(&index.lines[end].kind) || self.flow.list_markers[end].lazy_quote > 0)
+            {
+                end += 1;
+            }
+            return end;
+        }
+        if index.lines[start].kind != Kind::Item {
+            return index.paragraph(start).end;
+        }
+        // A different bullet or ordered delimiter starts a new list only
+        // at the top level. Nesting and continuations follow the writer.
+        let delimiter = |line: &Line| {
+            line.raw[..line.prefix]
+                .trim_start()
+                .chars()
+                .find(|c| !c.is_ascii_digit())
+        };
+        let first = delimiter(&index.lines[start]);
+        let mut end = start + 1;
+        for n in end..index.lines.len() {
+            let line = &index.lines[n];
+            let marker = &self.flow.list_markers[n];
+            if line.kind == Kind::Item && marker.level == 0 && delimiter(line) != first {
+                break;
+            }
+            // Include intervening blanks only when this list continues.
+            if line.kind == Kind::Item || marker.continued {
+                end = n + 1;
+            } else if line.kind != Kind::Empty {
+                break;
+            }
+        }
+        end
     }
 
     fn place_block(&mut self, lines: Range<usize>, y: f32) -> (f32, f32) {
