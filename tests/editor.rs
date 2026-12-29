@@ -1,4 +1,8 @@
 use milktown::{document::*, markdown::*, table::*};
+
+#[path = "parity/settings_profiles.rs"]
+mod settings_profiles;
+
 #[test]
 fn roundtrip_keeps_unrelated_bytes() {
     let original = "\u{feff}---\r\ntitle: 茶\r\n---\r\n\r\n***Bold***  \r\n\r\n中文 🦀\r\n";
