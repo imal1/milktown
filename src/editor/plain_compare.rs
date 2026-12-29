@@ -59,6 +59,7 @@ impl Editor {
         matches!(
             id,
             "plain-compare"
+                | "source"
                 | "escape"
                 | "close"
                 | "new"
