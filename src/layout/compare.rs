@@ -23,6 +23,10 @@ pub(crate) struct MarkdownPair {
 // The two pages are already shaped at their own widths. Move whole runs of
 // source lines, preserving wrapping, internal spacing and source offsets.
 impl Page {
+    pub(crate) fn matches_markdown(&self, engine: &Typesetter, width: f32) -> bool {
+        self.flow.media_revision == engine.media.revision && self.matches_layout(engine, width)
+    }
+
     pub(crate) fn align_markdown(
         &mut self,
         source: &mut Page,
