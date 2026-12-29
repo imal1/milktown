@@ -151,17 +151,82 @@ impl Comparison {
     pub(super) fn text_at(&self, x: f32, y: f32) -> Option<usize> {
         // The panes share a viewport when stacked. Only painted text has
         // an insertion point, never the nearest row across alignment space.
-        [&self.rendered, &self.source]
+        [(&self.rendered, true), (&self.source, false)]
             .into_iter()
-            .filter(|pane| pane.area.contains(x, y))
-            .find_map(|pane| {
-                let (x, y) = (x - pane.offset.0, y - pane.offset.1);
-                pane.page
-                    .rows
-                    .iter()
-                    .find(|row| row.rect.contains(x, y) && !row.projection.text.is_empty())
-                    .map(|row| row.offset(x))
+            .filter(|(pane, _)| pane.area.contains(x, y))
+            .find_map(|(pane, preview)| {
+                let row = pane.page.rows.iter().find(|row| {
+                    let rect = pane.screen(row.rect);
+                    (rect.y..rect.bottom()).contains(&y)
+                        && (rect.x..rect.right()).contains(&x)
+                        && !row.projection.text.is_empty()
+                })?;
+                // A failed image shows a generated path and message. Even
+                // equal byte lengths do not imply matching grapheme stops.
+                if preview
+                    && matches!(self.doc.index.lines[row.logical].kind, Kind::Image(_))
+                    && row
+                        .projection
+                        .spans
+                        .iter()
+                        .any(|s| s.flags & markdown::SYNTAX != 0)
+                {
+                    return Some(row.base);
+                }
+                Some(row.offset(x - pane.offset.0))
             })
+            .map(|p| self.editing_position(p))
+    }
+
+    fn editing_position(&self, p: usize) -> usize {
+        let lines = &self.doc.index.lines;
+        let n = self.doc.line(p);
+        let line = &lines[n];
+        let target = match line.kind {
+            // The writer reveals the full image source on focus. A path
+            // must not snap to the caption while the bitmap is loading.
+            Kind::Image(_) => return p,
+            Kind::Setext | Kind::FenceEnd | Kind::MathEnd => lines[n - 1].end(),
+            Kind::FenceStart(_) | Kind::MathStart => lines
+                .get(n + 1)
+                .filter(|next| matches!(next.kind, Kind::Code(_) | Kind::Math))
+                .map_or(line.end(), |next| next.start),
+            Kind::Delimiter => {
+                // Keep the column even though the rule has no row in rich text.
+                // Prefer the first body row, falling back to the matching header.
+                let column = line
+                    .cell_ranges
+                    .partition_point(|r| r.end < p - line.start)
+                    .min(line.cell_ranges.len() - 1);
+                if let Some(body) = lines.get(n + 1)
+                    && let Some(cell) = body.cell_ranges.get(column)
+                {
+                    body.start + cell.start
+                } else {
+                    let header = &lines[n - 1];
+                    header.start + header.cell_ranges[column].end
+                }
+            }
+            _ => self.rendered.page.content_position(&self.doc, p),
+        };
+        // Hidden inline delimiters leave gaps between the visible source
+        // spans. Stay in this row (and cell), even next to a rowless image.
+        if let Some(row) = self.rendered.page.row_at(target)
+            && row.range().start <= target
+            && target <= row.range().end
+        {
+            let local = target - row.base;
+            if let Some(pos) = row
+                .projection
+                .spans
+                .iter()
+                .map(|s| local.clamp(s.src.start, s.src.end))
+                .min_by_key(|pos| pos.abs_diff(local))
+            {
+                return row.base + pos;
+            }
+        }
+        target
     }
 
     pub(super) fn select_source(&mut self, x: f32, y: f32, extend: bool) -> bool {
@@ -382,13 +447,20 @@ impl Comparison {
             };
             let page_y = match pos {
                 ReadingPoint::Text(byte) => {
-                    // An image replaces its placeholder row. A caret lookup
-                    // would then pick text from an adjacent paragraph.
                     let line = self.doc.line(byte);
-                    if !self.reading_source
-                        && matches!(self.doc.index.lines[line].kind, Kind::Image(_))
-                        && pane.page.row_at(byte).is_none_or(|row| row.logical != line)
+                    let kind = &self.doc.index.lines[line].kind;
+                    let hidden = !self.reading_source
+                        && pane.page.row_at(byte).is_none_or(|row| row.logical != line);
+                    // A bitmap can replace many lines of code. A preview
+                    // caret could land in another paragraph, so follow
+                    // the exact line or hidden delimiter in Markdown.
+                    if hidden
+                        && (kind.code()
+                            || matches!(kind, Kind::MathStart | Kind::Math | Kind::MathEnd))
                     {
+                        self.reading_source = true;
+                        self.source.page.caret(byte).y
+                    } else if hidden && matches!(kind, Kind::Image(_) | Kind::MathSingle) {
                         pane.page.positions[line]
                     } else {
                         pane.page.caret(byte).y
