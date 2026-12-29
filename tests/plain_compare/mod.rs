@@ -7,6 +7,7 @@ mod blocks;
 mod cross_selection;
 mod entry;
 mod groups;
+mod hidden;
 mod hover;
 mod images;
 mod jump;
@@ -68,6 +69,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     source_jump::run(h, home)?;
     selection_jump::run(h, home)?;
     jump::run(h, home)?;
+    hidden::run(h, home)?;
     h.win = original;
     Ok(())
 }
