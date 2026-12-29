@@ -5,6 +5,7 @@ mod alignment;
 mod anchor;
 mod entry;
 mod menu;
+mod selection;
 mod source;
 mod stale;
 
@@ -47,6 +48,7 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     alignment::run(h, home)?;
     anchor::run(h)?;
     source::run(h, home)?;
+    selection::run(h, home)?;
     stale::run(h, home)?;
     h.win = original;
     Ok(())
