@@ -12,7 +12,19 @@
 open -a "$PWD/dist/Milktown.app" "$PWD/fixtures/writing.md"
 ```
 
-在「帮助」菜单中打开使用指南、Markdown 语法或快捷键速查。`⌘ /` 切换源码，`⇧ ⌘ L` 切换侧边栏，`⌃ ⌘ 1` 打开大纲，`⌃ ⌘ 2` 打开文档列表，`⌃ ⌘ 3` 打开文档树。按左右键折叠、展开或进入子目录，按上下键选择，回车打开，输入文件名筛选。按 Esc 回到正文。`⇧ ⌘ O` 快速打开，`⇧ ⌘ F` 在文件夹中查找。文件名下列出命中行，可展开其余行。点按高亮词会跳转到对应位置。`⌘ ,` 打开七组偏好设置。`fixtures/special.md` 演示公式和四类图表，`fixtures/math.md` 用于检查编号和交叉引用。在 Markdown 偏好设置中启用 Physics 后打开 `fixtures/physics.md`，可检查微分、算符和自定义宏。
+在「帮助」菜单中打开使用指南、Markdown 语法或快捷键速查。按 `⌘ /` 切换源码，按 `⌘ ,` 打开七组偏好设置。
+
+按 `⌥ ⌘ /` 或选择「显示 → 原文对照」，可只读查看进入时的文稿快照，包括未保存的修改和无名草稿。宽窗口左侧显示排版，右侧显示带连续行号的 Markdown 原文。两栏按顶层块对齐，滚动和悬停高亮同步。窗口较窄时，每个块上方显示排版，下方显示原文。
+
+- 在原文中跨段拖选，按 `⌘ C` 复制 Markdown，复制内容不含行号和对齐留白。
+- 双击任一侧回到写作视图的对应位置。按 `⌘ /` 带着原文选区进入源码模式。
+- 按 `Esc` 或再次按 `⌥ ⌘ /` 恢复进入前的写作位置和选区。退出后快照会被丢弃，再次进入时显示最新正文。
+
+对照期间，自动保存、异常恢复与外部变更保护继续生效。已加载的网络图片会直接复用，其余网络图片保持占位。
+
+按 `⇧ ⌘ L` 切换侧边栏，按 `⌃ ⌘ 1` 打开大纲，按 `⌃ ⌘ 2` 打开文档列表，按 `⌃ ⌘ 3` 打开文档树。按左右键折叠、展开或进入子目录，按上下键选择，回车打开，输入文件名筛选。按 Esc 回到正文。`⇧ ⌘ O` 快速打开，`⇧ ⌘ F` 在文件夹中查找。文件名下列出命中行，可展开其余行。点按高亮词会跳转到对应位置。
+
+`fixtures/special.md` 演示公式和四类图表，`fixtures/math.md` 用于检查编号和交叉引用。在 Markdown 偏好设置中启用 Physics 后打开 `fixtures/physics.md`，可检查微分、算符和自定义宏。
 
 构建目标为 macOS 12.0 或更新系统、arm64、Metal。默认使用本机临时签名（ad hoc），未做 Apple 公证。下载到另一台 Mac 的压缩包可能受到 Gatekeeper 限制。发布者可用 `SIGN_IDENTITY` 指定自己的签名证书。
 
@@ -43,7 +55,7 @@ bash scripts/bench.sh
 python3 tools/acceptance.py
 ```
 
-`test.sh` 默认重建应用。`--existing` 可在调试时复用已有应用，源码更新后应重新构建再验收。脚本要求有图形登录会话和 Metal 设备，使用独立数据目录与测试剪贴板。历史版本测试需要支持 NSFileVersion 的本地卷。它会运行 rustfmt、Clippy、Rust 编辑内核和 GPUI 交互测试，在拒绝向外建立 IP 连接的沙盒内检查启动、AppKit 窗口和离屏导出，再用 PDFKit 读取输出。同版原版已安装时，可设置 `MILKTOWN_REFERENCE=/Applications/Typora.app` 同时校验[菜单核对清单](docs/菜单核对.md)的全部文案键。测试时通过 `MILKTOWN_PANDOC` 指定外部 Pandoc 的绝对路径，或让脚本从 PATH 查找。找不到时明确跳过这部分测试。
+`test.sh` 默认重建应用。`--existing` 可在调试时复用已有应用，源码更新后应重新构建再验收。脚本要求有图形登录会话和 Metal 设备，使用独立数据目录与测试剪贴板。历史版本测试需要支持 NSFileVersion 的本地卷。它会运行 rustfmt、Clippy、Rust 编辑内核和 GPUI 交互测试，在拒绝向外建立 IP 连接的沙盒内检查启动、AppKit 窗口和离屏导出，再用 PDFKit 读取输出。同版原版已安装时，可设置 `MILKTOWN_REFERENCE=/Applications/Typora.app` 同时校验[菜单核对清单](docs/菜单核对.md)的 301 个文案键和路由标识（仅核对标识与映射，不代表每项菜单功能都有交互测试）。测试时通过 `MILKTOWN_PANDOC` 指定外部 Pandoc 的绝对路径，或让脚本从 PATH 查找。找不到时明确跳过这部分测试。
 
 `reproduce.sh` 在新的目录里解开独立源码包，复用 Cargo 和静态依赖下载缓存，重新编译并逐文件比较签名应用，最后对两个 ZIP 分别进行字节比较。省略 `--existing` 会先重建当前目录。此验证限定本机同一 SDK、工具链和临时签名。`dist/reproduction.json` 保存摘要。
 
@@ -64,7 +76,7 @@ bash scripts/coverage.sh
 
 检查复用 `scripts/test.sh`、离屏截图和性能测试场景，分别用 Rust LLVM、Apple Clang 采集应用和原生桥接层的执行记录，并用 Istanbul 记录离屏 WKWebView 实际运行的脚本。只有测试用调试构建会插桩。签名包、离线可复现构建、视觉对照和正式性能数据仍按原流程独立验证。
 
-统计范围与自研产品一致，涵盖 `src/**/*.rs`（含应用入口）、`native/` 和 `assets/*.js`。Rust 以应用二进制的可执行行清单为准，原生代码以未启用 WebKit 测试钩子的编译结果为准。合并测试执行到的产品行时，同一文件同一行只计一次。测试本身、构建工具、第三方库和不含可执行行的声明或样式不计入分母。全项目和原文对照模块（`src/editor/plain_compare.rs`、`src/layout/compare.rs` 及其同名子目录）各自要求行覆盖率至少为 98%，以未取整的行数判断。缺失源码记录、空报告或任一项未达标都会导致失败。
+统计范围与自研产品一致，涵盖 `src/**/*.rs`（含应用入口）、`native/` 和 `assets/*.js`。Rust 以应用二进制的可执行行清单为准，原生代码以未启用 WebKit 测试钩子的编译结果为准。合并测试和验收程序执行到的产品行时，逐个二进制导出并按文件行号去重，同一行只计一次。测试本身、构建工具、第三方库和不含可执行行的声明或样式不计入分母。这项门禁统计产品可执行行覆盖率，功能检查范围另以[功能对照](docs/功能对照.md)与 `tests.xml` 为准。全项目和原文对照模块（`src/editor/plain_compare.rs`、`src/layout/compare.rs` 及其同名子目录）各自要求行覆盖率至少为 98%，以未取整的行数判断。缺失源码记录、空报告或任一项未达标都会导致失败。
 
 在 `target/checks/coverage` 查看 `summary.txt`、合并后的 `lcov.info` 和按文件列出的未覆盖行 `missing.json`。设置了 `BB_THREAD_STORAGE` 时使用该目录下的 `coverage`。GitHub Actions 对所有拉取请求和 `main` 的推送执行验收与覆盖率检查，也可手动运行。
 
