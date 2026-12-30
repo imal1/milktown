@@ -89,6 +89,18 @@ pub(super) async fn run(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
     pass("appkit_empty_service_request_does_not_create_a_document");
     command(app, "select-all")?;
     settle(app).await;
+    command(app, "plain-compare")?;
+    settle(app).await;
+    ensure!(doc.update(app, |ed, _, _| ed.plain_pages().is_some())?);
+    ensure!(
+        !replace(),
+        "a service could replace the hidden writing selection"
+    );
+    ensure!(source(app)? == start);
+    command(app, "escape")?;
+    settle(app).await;
+    ensure!(doc.update(app, |ed, _, _| ed.doc.selected())? == start);
+    pass("appkit_plain_compare_hides_the_writing_selection_from_system_services");
     ensure!(replace(), "no editable selection");
     settle(app).await;
     ensure!(
@@ -191,6 +203,35 @@ pub(super) async fn run(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> 
 
     let sample = dir.join("sample.png");
     image::RgbaImage::from_pixel(8, 8, image::Rgba([45, 55, 65, 255])).save(&sample)?;
+    // A camera service may supply only TIFF. A failed import must release
+    // the pending attachment so that a second capture can still succeed.
+    let capture = || -> bool { unsafe { msg_send![fixture, importTIFF: &*window] } };
+    command(app, "bottom-doc")?;
+    settle(app).await;
+    let assets = dir.join("Launch.assets");
+    fs::write(&assets, "not a directory")?;
+    ensure!(capture(), "TIFF not accepted");
+    settle(app).await;
+    ensure!(source(app)? == passage && fs::read_to_string(&assets)? == "not a directory");
+    fs::remove_file(&assets)?;
+    ensure!(capture(), "camera unavailable after a failed import");
+    settle(app).await;
+    let saved = fs::read_dir(&assets)?
+        .next()
+        .context("no converted capture")??
+        .path();
+    ensure!(source(app)?.ends_with(&format!(
+        "(Launch.assets/{})",
+        saved.file_name().unwrap().to_string_lossy()
+    )));
+    ensure!(
+        image::image_dimensions(&saved)? == (8, 8)
+            && fs::read(&saved)?.starts_with(b"\x89PNG\r\n\x1a\n")
+    );
+    command(app, "undo")?;
+    ensure!(source(app)? == passage);
+    pass("appkit_camera_retries_a_blocked_asset_folder_and_converts_tiff_to_png");
+
     let photo = "![view](sample.png)";
     command(app, "select-all")?;
     input(app, photo)?;

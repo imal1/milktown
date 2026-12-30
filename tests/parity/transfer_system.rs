@@ -1,6 +1,6 @@
 //! Only the system calls are substituted, within this single test process.
 //! The editor and native completion handlers use the actual AppKit bridge.
-use super::{Harness, mac, notice, replace};
+use super::{Harness, mac, notice, pick, replace};
 use objc2::{
     ClassType, MainThreadMarker, class, define_class, msg_send,
     rc::Retained,
@@ -42,12 +42,15 @@ fn move_fixture(url: Option<&NSURL>) -> Option<Retained<NSURL>> {
         .canonicalize()
         .ok()?
         .join("图片传输");
-    let source = root.join("回收.png");
-    let target = root.join("模拟回收/回收.png");
-    if source != Path::new(&path) || target.exists() {
+    let source = Path::new(&path);
+    if source != root.join("回收.png") && source != root.join("侧栏/草稿.md") {
         return None;
     }
-    fs::rename(&source, &target).ok()?;
+    let target = root.join("模拟回收").join(source.file_name()?);
+    if target.exists() {
+        return None;
+    }
+    fs::rename(source, &target).ok()?;
     Some(NSURL::fileURLWithPath(&NSString::from_str(
         target.to_str()?,
     )))
@@ -148,6 +151,52 @@ pub(super) fn exercise(h: &mut Harness, root: &Path) -> anyhow::Result<()> {
         assert_eq!(fs::read(trash.join("回收.png"))?, bytes);
         assert_eq!(h.source(), "");
         h.pass("image_trash_removes_the_markdown_reference_only_after_the_system_reports_success");
+        sidebar_trash(h, root)?;
     }
+    Ok(())
+}
+
+fn sidebar_trash(parent: &mut Harness, root: &Path) -> anyhow::Result<()> {
+    let folder = root.join("侧栏");
+    fs::create_dir(&folder)?;
+    let note = folder.join("草稿.md");
+    let target = root.join("模拟回收/草稿.md");
+    fs::write(&note, "on disk")?;
+    fs::write(&target, "already there")?;
+    let mut h = Harness::new();
+    h.act("set:locale:English");
+    h.act("set:autoSave:false");
+    pick(&mut h, "open", &[&note]);
+    h.key("cmd-down");
+    h.text(" + unsaved");
+    let trash = |h: &mut Harness| {
+        h.key("cmd-ctrl-3");
+        h.key("home");
+        assert!(!h.apply(|ed, _, _| ed.disabled("copy-path")));
+        h.act("copy-path");
+        assert_eq!(mac::call("paste", json!({}))["text"], json!(note));
+        h.act("erase-start");
+        h.apply(|ed, _, _| assert_eq!(ed.active_dialog().map(|d| d.0), Some("side-trash")));
+        h.key("enter");
+    };
+    trash(&mut h);
+    assert_eq!(notice(&mut h), "Could not move item to Trash");
+    assert_eq!(fs::read_to_string(&note)?, "on disk");
+    assert_eq!(fs::read_to_string(&target)?, "already there");
+    assert_eq!(h.source(), "on disk + unsaved");
+    parent.pass("sidebar_trash_failure_keeps_the_dirty_editor_and_both_disk_files");
+
+    fs::remove_file(&target)?;
+    trash(&mut h);
+    assert!(!note.exists());
+    assert_eq!(fs::read_to_string(&target)?, "on disk");
+    assert_eq!(h.source(), "on disk + unsaved");
+    h.act("side-undo");
+    assert!(!target.exists());
+    assert_eq!(fs::read_to_string(&note)?, "on disk");
+    assert_eq!(h.source(), "on disk + unsaved");
+    super::super::files_picker::without_save_panel(&mut h, |h| h.key("cmd-s"));
+    assert_eq!(fs::read_to_string(&note)?, "on disk + unsaved");
+    parent.pass("undo_sidebar_trash_reconnects_the_dirty_draft_and_only_save_writes_it");
     Ok(())
 }

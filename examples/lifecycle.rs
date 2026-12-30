@@ -174,6 +174,7 @@ async fn exercise(app: &mut AsyncApp, dir: PathBuf) -> anyhow::Result<()> {
     native_input::probe(app, doc).await?;
     pass("appkit_nstextinputclient_marked_range_selection_candidate_rect_and_undo");
     pass("appkit_nsstring_attributed_text_reconversion_emoji_and_readonly");
+    pass("appkit_plain_compare_rejects_ime_composition_and_commit_then_restores_selection");
     native_print::cancel(app, doc, true).await?;
     pass("appkit_document_page_setup_sheet_open_and_cancel");
     native_print::cancel(app, doc, false).await?;

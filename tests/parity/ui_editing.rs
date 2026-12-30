@@ -18,6 +18,7 @@ pub(super) fn exercise(h: &mut Harness) {
     word_removal(h);
     code_fields(h);
     code_language(h);
+    code_indentation(h);
     links(h);
     h.act("set:emoji:true");
     replace(h, ":unknown_emoji_name");
@@ -216,6 +217,65 @@ fn code_language(h: &mut Harness) {
     h.text("replaced");
     assert_eq!(h.source(), "replaced");
     h.pass("select_all_in_an_empty_fence_targets_its_body_before_the_document");
+}
+
+fn code_indentation(h: &mut Harness) {
+    h.act("set:autoIndent:true");
+    h.act("set:codeIndent:0");
+    for (lang, left, right, inserted) in [
+        ("rust", r#"let a = "a\"b"; ["#, "]", "\n\t\n"),
+        ("rust", "  call(", ")", "\n  \t\n  "),
+        ("python", "if ready:", "", "\n\t"),
+        ("yaml", "  # example:", "", "\n  "),
+        ("rust", "  // example {", "", "\n  "),
+        ("rust", r#"let s = "open {"#, "", "\n"),
+    ] {
+        let prefix = format!("```{lang}\n{left}");
+        let suffix = format!("{right}\n```\n\nEnd");
+        let original = format!("{prefix}{suffix}");
+        replace(h, &original);
+        h.act(&format!("goto:{}", prefix.len()));
+        h.key("enter");
+        assert_eq!(h.source(), format!("{prefix}{inserted}{suffix}"), "{left}");
+        h.key("cmd-z");
+        assert_eq!(h.source(), original);
+    }
+    h.pass("code_return_indents_pairs_and_python_but_not_comments_or_unfinished_strings");
+
+    let python = "```python\nif ok:\n     pass\n\t  done()\n```\n\nEnd";
+    replace(h, python);
+    h.act("goto:11");
+    h.act("indent-code");
+    assert_eq!(h.selected(), "if ok:\n\t pass\n\t  done()");
+    h.act("set:codeIndent:2");
+    h.act("indent-code");
+    assert_eq!(h.selected(), "if ok:\n     pass\n      done()");
+    h.key("cmd-z");
+    h.key("cmd-z");
+    assert_eq!(h.source(), python);
+    h.pass("reindent_python_preserves_columns_when_converting_mixed_tabs_and_spaces");
+
+    let rust = "```rust\nfn f() {\nlet s = \"a\\\"}\"; // {\ncall();\n}\n```\n\nEnd";
+    replace(h, rust);
+    h.act("goto:10");
+    h.act("indent-code");
+    assert_eq!(
+        h.source(),
+        rust.replace("let s", "  let s")
+            .replace("call();", "  call();")
+    );
+    h.key("cmd-z");
+    assert_eq!(h.source(), rust);
+    h.act("set:autoIndent:false");
+    h.act(&format!("goto:{}", rust.find('{').unwrap() + 1));
+    h.key("enter");
+    assert_eq!(h.source(), rust.replace("f() {", "f() {\n"));
+    h.key("cmd-z");
+    h.act("set:autoIndent:true");
+    assert_eq!(h.source(), rust);
+    h.pass(
+        "escaped_quotes_and_line_comments_do_not_change_code_depth_and_auto_indent_can_be_disabled",
+    );
 }
 
 fn links(h: &mut Harness) {

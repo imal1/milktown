@@ -70,7 +70,16 @@ pub(super) fn exercise(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
 
     h.act("set:relative:true");
     h.act("set:dotSlash:false");
-    drag_back(h)?;
+    // A drag started in the writer can finish after the sidebar has disappeared.
+    drag_back(h, true)?;
+    assert!(h.apply(|ed, _, _| ed.plain_pages().is_some()));
+    h.key("escape");
+    assert_eq!(h.source(), "原始内容");
+    assert!(!h.apply(|ed, _, _| ed.doc.dirty()));
+    assert_eq!(fs::read_to_string(root.join("outside.md"))?, "第二个");
+    h.pass("plain_compare_rejects_a_sidebar_drag_started_before_entering_comparison");
+
+    drag_back(h, false)?;
     assert!(
         h.source().contains("[outside.md](outside.md)"),
         "{}",
@@ -102,7 +111,7 @@ pub(super) fn exercise(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn drag_back(h: &mut Harness) -> anyhow::Result<()> {
+fn drag_back(h: &mut Harness, compare_before_drop: bool) -> anyhow::Result<()> {
     hover(h, 83., 135.);
     let button = MouseButton::Left;
     let modifiers = gpui::Modifiers::default();
@@ -132,6 +141,9 @@ fn drag_back(h: &mut Harness) -> anyhow::Result<()> {
             click_count: 1,
         }),
     ] {
+        if compare_before_drop && matches!(event, PlatformInput::MouseUp(_)) {
+            h.key("cmd-alt-/");
+        }
         h.cx.update_window(h.win.into(), |_, w, cx| w.dispatch_event(event, cx))?;
         h.draw();
     }

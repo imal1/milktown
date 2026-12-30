@@ -164,6 +164,17 @@ static BOOL paused;
     return error.length > 0;
 }
 
++ (BOOL)importTIFF:(NSWindow *)window {
+    id<NSServicesMenuRequestor> target = [window.firstResponder
+        validRequestorForSendType:nil returnType:NSPasteboardTypeTIFF];
+    NSImage *image = [[NSImage alloc] initWithContentsOfFile:@"services/sample.png"];
+    NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
+    BOOL accepted = target && image && [board setData:image.TIFFRepresentation forType:NSPasteboardTypeTIFF]
+        && [target readSelectionFromPasteboard:board];
+    [board releaseGlobally];
+    return accepted;
+}
+
 + (BOOL)replaceSelection:(NSWindow *)window {
     id<NSServicesMenuRequestor> target = [window.firstResponder
         validRequestorForSendType:NSPasteboardTypeString returnType:NSPasteboardTypeString];

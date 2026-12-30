@@ -95,6 +95,21 @@ fn start_windows(h: &mut Harness, root: &Path) -> anyhow::Result<()> {
     assert!(h.apply(|ed, _, _| ed.disabled("copy-path")));
     h.pass("new_file_outside_a_folder_shows_unsaved_properties_and_keeps_the_selection");
 
+    let writer = h.win;
+    created_by(h, "licenses");
+    let notices = h.source();
+    assert!(notices.starts_with("# Milktown\n\nOpen-source components and notices"));
+    assert!(notices.contains("## Rust crates"));
+    assert!(h.apply(|ed, _, _| ed.is_checked("readonly")));
+    h.text("unwanted edit");
+    assert_eq!(h.source(), notices);
+    h.apply(|ed, w, cx| ed.command("close", w, cx));
+    assert!(!h.cx.update(|app| app.windows().contains(&h.win.into())));
+    h.win = writer;
+    h.draw();
+    assert_eq!(h.selected(), "second");
+    h.pass("acknowledgements_open_the_packaged_notices_read_only_and_leave_the_draft_selected");
+
     let path = h.apply(|ed, _, _| {
         ed.file.checkpoint(&ed.doc)?;
         Ok::<_, std::io::Error>(ed.file.recovery.clone())

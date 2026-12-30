@@ -48,6 +48,7 @@ static void record(NSString *name) {
 @implementation StartupFixture
 + (void)watchLaunch {
     __block NSInteger stage = 0;
+    __block NSInteger waits = 0;
     [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
         NSMenu *files = [NSApp.mainMenu itemWithTitle:@"File"].submenu;
         NSMenu *application = [NSApp.mainMenu itemAtIndex:0].submenu;
@@ -58,6 +59,8 @@ static void record(NSString *name) {
         switch (stage) {
             case 0:
                 if (!draft) return;
+                if ((!draft.documentEdited || !containsText(draft, @"Latest draft")) && ++waits < 20) return;
+                waits = 0;
                 CHECK(draft.documentEdited && containsText(draft, @"Latest draft"));
                 record(@"appkit_recovered_draft_wins_over_duplicate_launch_paths");
                 [draft performClose:nil];
@@ -107,6 +110,8 @@ static void record(NSString *name) {
             }
             case 9:
                 if (!note) return;
+                if (!containsText(note, @"Opened locally") && ++waits < 20) return;
+                waits = 0;
                 CHECK(!untitled && containsText(note, @"Opened locally"));
                 record(@"appkit_late_open_urls_ignores_non_files_and_deduplicates_documents");
                 [note performClose:nil];
@@ -117,6 +122,8 @@ static void record(NSString *name) {
                 break;
             case 11:
                 if (!note) return;
+                if (!containsText(note, @"Opened locally") && ++waits < 20) return;
+                waits = 0;
                 CHECK(containsText(note, @"Opened locally"));
                 record(@"appkit_windowless_recent_reopens_the_selected_file");
                 [note performClose:nil];
@@ -127,6 +134,8 @@ static void record(NSString *name) {
                 break;
             case 13:
                 if (!note) return;
+                if (!containsText(note, @"Opened locally") && ++waits < 20) return;
+                waits = 0;
                 CHECK(containsText(note, @"Opened locally"));
                 record(@"appkit_windowless_reopen_restores_the_closed_file");
                 // Reopen may leave the blank window that handled the command.
@@ -150,6 +159,8 @@ static void record(NSString *name) {
             }
             case 15:
                 if (!untitled) return;
+                if ((!untitled.documentEdited || !containsText(untitled, @"From local service")) && ++waits < 20) return;
+                waits = 0;
                 CHECK(untitled.documentEdited && containsText(untitled, @"From local service"));
                 record(@"appkit_service_creates_an_unsaved_document_with_the_original_selection");
                 [untitled close];

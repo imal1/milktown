@@ -54,7 +54,13 @@ with tempfile.TemporaryDirectory(prefix="milktown-gpui-") as tmp:
     keys=('{"Heading 2"="@~j"; "Superscript"="@~y"; '
           '"Heading 3"="@~\uf700"; "Heading 4"="@~\uf701"; '
           '"Heading 5"="@~\uf702"; "Heading 6"="@~\uf703"; '
-          '"Subscript"="@~\uf70d";}')
+          '"Subscript"="@~\uf70d"; "Heading 1"="@1"; '
+          '"Quote"="@\\U000d"; "Link Reference"="@\\U0009"; '
+          '"Footnote"="@\\U0008"; "Horizontal Line"="@\\U001b"; '
+          '"Table of Contents"="@ "; "YAML Front Matter"="@\uf728"; '
+          '"Underline"="@\uf729"; "Code"="@\uf72b"; '
+          '"Inline Math"="@\uf72c"; "Highlight"="@\uf72d"; '
+          '"Comment"="a";}')
     subprocess.run(["/usr/bin/sandbox-exec","-f",project/"tools/offline.sb",bin,
                     "-NSUserKeyEquivalents",keys],
                    cwd=tmp,env=env,timeout=35,check=True)

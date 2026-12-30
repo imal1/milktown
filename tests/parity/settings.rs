@@ -70,6 +70,12 @@ fn help_links(h: &mut Harness) {
     }
     h.pass("settings_search_help_matches_each_result_and_keeps_filter_editable");
     h.click(70., 281., false);
+    assert_eq!(
+        std::env::var("MILKTOWN_TEST_CLIPBOARD").as_deref(),
+        Ok("isolated")
+    );
+    h.click(295., 265., false);
+    assert!(h.apply(|ed, _, _| ed.active_dialog().is_none()));
     help(h, 696., 345., "跟随系统外观");
     h.click(70., 174., false);
     help(h, 320., 41., "插入图片时");
