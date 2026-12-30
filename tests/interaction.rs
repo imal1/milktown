@@ -19,6 +19,10 @@ use std::{
 
 #[path = "fixtures/inline.rs"]
 mod inline;
+mod plain_compare;
+
+#[path = "parity/mod.rs"]
+mod parity;
 
 struct Harness {
     cx: HeadlessAppContext,
@@ -196,8 +200,24 @@ fn main() -> anyhow::Result<()> {
         std::env::set_var("MILKTOWN_HOME", &home);
         std::env::set_var("MILKTOWN_TEST_CLIPBOARD", "isolated")
     }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--update-fixtures")
+    {
+        parity::updates::child(&home)?;
+        return Ok(fs::remove_dir_all(home)?);
+    }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--layout-fonts")
+    {
+        parity::layout::fallback_font_input();
+        return Ok(fs::remove_dir_all(home)?);
+    }
     let mut h = Harness::new();
+    plain_compare::run(&mut h, &home)?;
     escape_completion(&mut h)?;
+    parity::run(&mut h, &home)?;
     assert_eq!(mac::call("services-install", json!({})), true);
     mac::call("copy", json!({"text":"# 来自服务 🍃"}));
     assert_eq!(
@@ -3221,7 +3241,7 @@ fn remote_images(
     use std::{
         io::{Read, Write},
         net::TcpListener,
-        sync::atomic::{AtomicBool, Ordering},
+        sync::atomic::{AtomicBool, AtomicUsize, Ordering},
         thread,
     };
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
@@ -3229,6 +3249,9 @@ fn remote_images(
     let base = format!("http://{}", listener.local_addr()?);
     let image = fs::read(sample)?;
     let running = Arc::new(AtomicBool::new(true));
+    let requests = Arc::new(AtomicUsize::new(0));
+    let server_requests = requests.clone();
+    let (release, delayed) = std::sync::mpsc::channel();
     let server_running = running.clone();
     let server = thread::spawn(move || {
         while server_running.load(Ordering::Relaxed) {
@@ -3244,6 +3267,7 @@ fn remote_images(
             };
             let request = String::from_utf8_lossy(&buf[..n]);
             let name = request.split_whitespace().nth(1).unwrap_or_default();
+            server_requests.fetch_add(1, Ordering::Relaxed);
             if name == "/test.vtt" {
                 let bytes = include_bytes!("../fixtures/subtitles/en.vtt");
                 let _ = write!(
@@ -3269,6 +3293,9 @@ fn remote_images(
                     b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nsome",
                 );
             } else {
+                if name == "/pending.png" && delayed.recv_timeout(Duration::from_secs(8)).is_err() {
+                    continue;
+                }
                 if name == "/slow" {
                     thread::sleep(Duration::from_millis(80));
                 }
@@ -3281,6 +3308,7 @@ fn remote_images(
             }
         }
     });
+    plain_compare::remote_images(h, home, &base, &requests, &release)?;
     let wait = |id| {
         for _ in 0..220 {
             mac::call("pump", json!({"seconds":0.010}));

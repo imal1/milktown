@@ -349,8 +349,15 @@ pub fn verify_idle(prefs: &Prefs) -> anyhow::Result<()> {
 
 pub fn verify_user_shortcuts(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> anyhow::Result<()> {
     use gpui::{AppContext, Keystroke};
-    let mut prefs = Prefs::default();
-    prefs.set("locale", "English");
+    // A draw of the active document can refresh the menu between key presses.
+    // Change the document's language along with the application menu.
+    let locale = |app: &mut AsyncApp, language: &str| -> anyhow::Result<Prefs> {
+        doc.update(app, |ed, w, cx| {
+            ed.command(&format!("set:locale:{language}"), w, cx);
+            ed.prefs.clone()
+        })
+    };
+    let prefs = locale(app, "English")?;
     app.update(|cx| menus::install(cx, &prefs, &[], &[]));
     let main = NSApplication::sharedApplication(MainThreadMarker::new().unwrap())
         .mainMenu()
@@ -404,7 +411,33 @@ pub fn verify_user_shortcuts(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> a
         doc.update(app, |ed, _, _| ed.doc.source() == before)?,
         "shortcut changes not undoable"
     );
-    prefs.set("locale", "简体中文");
+    for (stroke, command, prefix) in [
+        ("cmd-alt-up", "Heading 3　`` ⌥⌘↑ ``", "##"),
+        ("cmd-alt-down", "Heading 4　`` ⌥⌘↓ ``", "###"),
+        ("cmd-alt-left", "Heading 5　`` ⌥⌘← ``", "####"),
+        ("cmd-alt-right", "Heading 6　`` ⌥⌘→ ``", "#####"),
+    ] {
+        ensure!(help.contains(command), "help lacks {command}");
+        ensure!(
+            press(app, stroke)? == format!("{prefix}{before}"),
+            "wrong heading for {stroke}"
+        );
+        doc.update(app, |ed, w, cx| ed.command("undo", w, cx))?;
+    }
+    ensure!(
+        help.contains("Subscript　`` ⌥⌘F10 ``"),
+        "function key missing"
+    );
+    ensure!(
+        press(app, "cmd-alt-f10")?.starts_with("# ~纸鸢~"),
+        "function key did not format the selected text"
+    );
+    doc.update(app, |ed, w, cx| ed.command("undo", w, cx))?;
+    ensure!(
+        doc.update(app, |ed, _, _| ed.doc.source())? == before,
+        "failed to restore original text after function-key formatting"
+    );
+    let prefs = locale(app, "简体中文")?;
     app.update(|cx| menus::install(cx, &prefs, &[], &[]));
     let zh = milktown::help::article("shortcuts", &prefs);
     ensure!(
@@ -412,12 +445,13 @@ pub fn verify_user_shortcuts(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> a
         "customizations for English leaked into Chinese"
     );
     doc.update(app, |ed, _, _| ed.doc.to(2, false))?;
+    let restored = press(app, "cmd-2")?;
     ensure!(
-        press(app, "cmd-2")? == format!("#{before}"),
-        "default was not restored after switching language"
+        restored == format!("#{before}"),
+        "default was not restored after switching language: {restored:?}"
     );
     doc.update(app, |ed, w, cx| ed.command("undo", w, cx))?;
-    prefs.set("locale", "English");
+    let prefs = locale(app, "English")?;
     app.update(|cx| menus::install(cx, &prefs, &[], &[]));
     Ok(())
 }

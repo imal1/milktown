@@ -1,4 +1,16 @@
 use milktown::{document::*, markdown::*, table::*};
+
+#[path = "editor/document.rs"]
+mod document;
+#[path = "editor/glyphs.rs"]
+mod glyphs;
+#[path = "editor/markdown.rs"]
+mod markdown;
+#[path = "parity/settings_profiles.rs"]
+mod settings_profiles;
+#[path = "editor/table.rs"]
+mod table;
+
 #[test]
 fn roundtrip_keeps_unrelated_bytes() {
     let original = "\u{feff}---\r\ntitle: 茶\r\n---\r\n\r\n***Bold***  \r\n\r\n中文 🦀\r\n";

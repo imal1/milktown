@@ -198,6 +198,7 @@ impl Default for Extensions {
         }
     }
 }
+#[derive(Clone)]
 pub struct Index {
     pub lines: Vec<Line>,
     // A new index and every edit get distinct generations, including undo and reload.

@@ -6,7 +6,9 @@ import CoreVideo
 let path = URL(fileURLWithPath: CommandLine.arguments[1])
 if FileManager.default.fileExists(atPath:path.path) {try FileManager.default.removeItem(at:path)}
 let writer = try AVAssetWriter(outputURL:path,fileType:.mp4)
-let width=176, height=96
+// The large variant exercises native downscaling without an audio track.
+let scale=CommandLine.arguments.dropFirst(2).contains("--large") ? 10 : 1
+let width=176*scale, height=96*scale
 let track = AVAssetWriterInput(mediaType:.video,outputSettings:[
     AVVideoCodecKey: AVVideoCodecType.h264,AVVideoWidthKey:width,AVVideoHeightKey:height
 ])
@@ -34,8 +36,8 @@ for frame in 0..<48 {
         for column in 0..<width {
             let i=row*stride+column*4
             pixels[i]=UInt8(frame*5)
-            pixels[i+1]=UInt8(row*2)
-            pixels[i+2]=UInt8((column/22)*34)
+            pixels[i+1]=UInt8((row/scale)*2)
+            pixels[i+2]=UInt8((column/(22*scale))*34)
             pixels[i+3]=255
         }
     }

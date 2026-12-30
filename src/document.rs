@@ -103,6 +103,17 @@ impl Document {
             last_edit: Instant::now(),
         }
     }
+    /// Keep the exact in-memory source and its index, without editing history or caret.
+    pub(crate) fn read_only_snapshot(&self) -> Self {
+        Self {
+            text: self.text.clone(),
+            index: self.index.clone(),
+            eol: self.eol,
+            bom: self.bom,
+            readonly: true,
+            ..Self::new("")
+        }
+    }
     pub fn len(&self) -> usize {
         self.text.len_bytes()
     }

@@ -40,6 +40,8 @@ mod inspector;
 mod locations;
 mod lookup;
 mod markdown_settings;
+mod plain_compare;
+pub use plain_compare::PlainPane;
 mod playback;
 mod relocation;
 mod results;
@@ -394,6 +396,7 @@ pub struct Editor {
     pub theme: Theme,
     pub modes: Modes,
     pub page: Page,
+    plain_compare: Option<Box<plain_compare::Comparison>>,
     focus: FocusHandle,
     view: Rect,
     screen: Rect,
@@ -684,6 +687,7 @@ impl Editor {
             theme,
             modes,
             page: Page::default(),
+            plain_compare: None,
             focus: handle,
             view: Rect::default(),
             screen: Rect::default(),
@@ -894,9 +898,11 @@ impl Editor {
     }
     fn sync_services(&mut self, w: &Window) {
         if !self.test && !self.settings {
-            let enabled =
-                self.field.is_none() && self.overlay.dialog.is_none() && !self.doc.readonly;
-            let selection = if self.field.is_some() || self.overlay.dialog.is_some() {
+            let writing = self.field.is_none()
+                && self.overlay.dialog.is_none()
+                && self.plain_compare.is_none();
+            let enabled = writing && !self.doc.readonly;
+            let selection = if !writing {
                 Selection::default()
             } else {
                 self.doc.sel
@@ -1070,6 +1076,9 @@ impl Editor {
             .and_then(|d| d.history.as_mut())
             .is_some_and(|browser| browser.tick(w))
         {
+            cx.notify();
+        }
+        if self.plain_compare.as_mut().is_some_and(|view| view.tick(w)) {
             cx.notify();
         }
         if self.media.tick(w) {
@@ -1280,6 +1289,8 @@ impl Editor {
             self.page = engine.reflow(self.view.w, std::mem::take(&mut self.page));
             self.layout_dirty = false;
         }
+        // A return can reuse the whole page without a media pass.
+        self.media.resuming_writer = false;
         if let Some((pos, dy)) = self.selection_to_restore.take() {
             self.scroll = self.page.caret(pos).y - dy;
         } else if self.need_caret {
@@ -1368,7 +1379,27 @@ impl Render for Editor {
                 canvas(
                     |_, _, _| (),
                     move |bounds, _, w, cx| {
-                        w.handle_input(&focus, ElementInputHandler::new(bounds, this.clone()), cx);
+                        if this.read(cx).comparing() {
+                            // On window exit GPUI clears the hit test before element listeners run.
+                            let editor = this.clone();
+                            w.on_mouse_event(move |_: &gpui::MouseExitEvent, phase, _, cx| {
+                                if phase == gpui::DispatchPhase::Bubble {
+                                    editor.update(cx, |ui, cx| {
+                                        if let Some(view) = &mut ui.plain_compare
+                                            && view.hover(None)
+                                        {
+                                            cx.notify();
+                                        }
+                                    });
+                                }
+                            });
+                        } else {
+                            w.handle_input(
+                                &focus,
+                                ElementInputHandler::new(bounds, this.clone()),
+                                cx,
+                            );
+                        }
                         this.update(cx, |ui, cx| {
                             ui.draw(Rect::from(bounds), &mut Brush { w, cx })
                         });

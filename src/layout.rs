@@ -1,4 +1,5 @@
 mod caret;
+mod compare;
 mod inline;
 use crate::{
     document::Document,
@@ -9,6 +10,7 @@ use crate::{
     table::{self, Align},
     theme::{Theme, mix},
 };
+pub(crate) use compare::MarkdownPair;
 use gpui::{
     FontStyle, FontWeight, RenderImage, ShapedLine, StrikethroughStyle, TextRun, UnderlineStyle,
     Window, font, px, rgb,
@@ -145,7 +147,7 @@ struct Previous {
     picture: usize,
 }
 impl Page {
-    fn matches_layout(&self, engine: &Typesetter, width: f32) -> bool {
+    pub(crate) fn matches_layout(&self, engine: &Typesetter, width: f32) -> bool {
         self.width == width
             && self
                 .flow
@@ -1209,6 +1211,7 @@ fn table_block(
     group: Range<usize>,
     area: Rect,
     normal: Style,
+    comparison: bool,
 ) -> f32 {
     use Picture::*;
     let lines = &e.doc.index.lines;
@@ -1234,7 +1237,13 @@ fn table_block(
         bold: i == 0 && settings.header_bold,
         ..normal
     });
-    let minimum = (normal.size * 4.).max(70.).max(2. * pad_x + 20.);
+    let mut minimum = (normal.size * 4.).max(70.).max(2. * pad_x + 20.);
+    if comparison {
+        // No column controls in the read-only preview. Let wide tables fit
+        // while keeping space for padding and at least one full-width glyph.
+        let glyph = styles[0].size.max(styles[1].size).max(20.);
+        minimum = minimum.min((area.w / nw as f32).max(2. * pad_x + glyph));
+    }
     let full = area.w.max(nw as f32 * minimum);
     let mut widths = vec![(2. * pad_x).max(2.); nw];
     let mut floors = vec![minimum; nw];
@@ -1914,6 +1923,12 @@ impl Typesetter<'_> {
         self.reflow(width, Page::default())
     }
     pub fn reflow(&mut self, width: f32, previous: Page) -> Page {
+        self.reflow_page(width, previous, false)
+    }
+    pub(crate) fn build_markdown(&mut self, width: f32) -> Page {
+        self.reflow_page(width, Page::default(), true)
+    }
+    fn reflow_page(&mut self, width: f32, previous: Page, comparison: bool) -> Page {
         use Picture::*;
         let mut previous = if previous.matches_layout(self, width) {
             if previous.movement_only(self) {
@@ -1980,7 +1995,11 @@ impl Typesetter<'_> {
         if let Some(p) = &previous {
             out.art.reserve(p.art.len())
         }
-        let indent = if src {
+        let source_size = pt * 0.91;
+        let number_size = source_size * 0.86;
+        let indent = if src && comparison {
+            self.markdown_indent(number_size)
+        } else if src {
             57.
         } else {
             ((width - (t.width - 2. * t.side_padding) * zoom) / 2.)
@@ -2067,14 +2086,14 @@ impl Typesetter<'_> {
             };
             let area = Rect::new(indent, y, max, lh);
             if src {
-                let size = pt * 0.91;
+                let size = source_size;
                 let line = (size * 1.55).round();
                 out.add(
                     Rect::new(5., y, indent - 18., line),
                     Text(
                         (n + 1).to_string(),
                         if n == active { t.fg } else { t.muted },
-                        size * 0.86,
+                        number_size,
                         false,
                     ),
                 );
@@ -2129,7 +2148,7 @@ impl Typesetter<'_> {
                 {
                     table_area.y = table_area.y.max(prev.rect.bottom() + 29.);
                 }
-                y = table_block(self, &mut out, group, table_area, normal);
+                y = table_block(self, &mut out, group, table_area, normal, comparison);
                 continue;
             }
             if l.kind.fenced() || matches!(l.kind, Kind::Html | Kind::MathSingle) {
@@ -2652,9 +2671,19 @@ pub struct PaintOptions<'a> {
 }
 impl Page {
     pub fn paint(&self, brush: &mut Brush, d: &Document, t: &Theme, opts: PaintOptions) {
+        self.paint_with_selection(brush, d, t, opts, d.sel.range());
+    }
+
+    pub(crate) fn paint_with_selection(
+        &self,
+        brush: &mut Brush,
+        d: &Document,
+        t: &Theme,
+        opts: PaintOptions,
+        sel: Range<usize>,
+    ) {
         let (ox, oy) = opts.offset;
         let clip = opts.area;
-        let sel = d.sel.range();
         brush.clip(clip, |b| {
             for art in &self.art {
                 let r = art.rect.slide(ox, oy);

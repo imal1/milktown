@@ -113,5 +113,23 @@ pub(super) async fn probe(app: &mut AsyncApp, doc: WindowHandle<Editor>) -> anyh
         "read-only accepted input"
     );
     command(app, "readonly")?;
+    let before = state(&view);
+    command(app, "plain-compare")?;
+    settle(app).await;
+    ensure!(doc.update(app, |ed, _, _| ed.plain_pages().is_some())?);
+    unsafe {
+        let _: () = msg_send![&*view, setMarkedText: &*input, selectedRange: NSRange::new(0,0), replacementRange: target];
+        let _: () = msg_send![&*view, insertText: &*chinese, replacementRange: target];
+    }
+    ensure!(
+        !state(&view).0 && source(app)? == start,
+        "plain comparison accepted marked or committed text"
+    );
+    command(app, "escape")?;
+    settle(app).await;
+    ensure!(
+        state(&view) == before && source(app)? == start,
+        "writing selection changed after leaving comparison"
+    );
     Ok(())
 }

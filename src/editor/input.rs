@@ -37,7 +37,7 @@ impl EntityInputHandler for Editor {
         })
     }
     fn set_selected_text_range(&mut self, r: Range<usize>, w: &mut Window, cx: &mut Context<Self>) {
-        if self.file_list_focused() {
+        if self.comparing() || self.file_list_focused() {
             return;
         }
         let d = self.active_mut();
@@ -58,6 +58,9 @@ impl EntityInputHandler for Editor {
         d.marked.clone().map(|r| d.utf16_range(r))
     }
     fn unmark_text(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.comparing() {
+            return;
+        }
         self.active_mut().unmark();
         self.changed(true, w, cx)
     }
@@ -144,7 +147,8 @@ impl Editor {
     pub(super) fn input_blocked(&self) -> bool {
         self.active().readonly
             || self.file_list_focused()
-            || self.field.is_none() && (self.overlay.dialog.is_some() || self.settings)
+            || self.field.is_none()
+                && (self.plain_compare.is_some() || self.overlay.dialog.is_some() || self.settings)
     }
     pub(super) fn literal_context(&self) -> bool {
         let p = self.doc.cursor();
@@ -519,6 +523,31 @@ impl Editor {
         self.reset_blink();
         w.focus(&self.focus, cx);
         cx.notify();
+        if self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_mut()
+        {
+            if e.button == MouseButton::Left && !view.contains(x, y) {
+                if e.click_count == 2 {
+                    w.zoom_window()
+                } else {
+                    w.start_window_move()
+                }
+            } else if e.button == MouseButton::Left && e.click_count == 2 {
+                if let Some(pos) = view.text_at(x, y)
+                    && self.close_plain_compare(w)
+                {
+                    // Discard the old scroll anchor left by source mode or zoom.
+                    self.selection_to_restore = None;
+                    self.preferred = None;
+                    self.doc.to(pos, false);
+                    self.changed(false, w, cx);
+                }
+            } else if e.button == MouseButton::Left && view.select_source(x, y, false) {
+                view.hover(None);
+                self.drag = Some("plain-select".into());
+            }
+            return;
+        }
         let mut id = self.hit_id(x, y);
         if self
             .overlay
@@ -764,16 +793,27 @@ impl Editor {
         if self.field.is_some()
             || !matches!(
                 self.drag.as_deref(),
-                Some("select" | "select-word" | "select-line" | "drag-text")
+                Some("select" | "select-word" | "select-line" | "drag-text" | "plain-select")
             )
         {
             return;
         }
         let limit =
             |x: f32, min: f32, max: f32| (x - x.clamp(min, max.max(min))).clamp(-100., 100.) * 0.46;
+        let vertical = |y, area: Rect| limit(y, area.y + 12., area.bottom() - 12.);
+        if self.drag.as_deref() == Some("plain-select") {
+            // The window still tracks the pointer outside the editor's hitbox.
+            if self.overlay.dialog.is_none()
+                && let Some(view) = self.plain_compare.as_mut()
+                && view.scroll_selection(w.mouse_position(), vertical)
+            {
+                cx.notify();
+            }
+            return;
+        }
         let (x, y) = self.mouse;
         let last = (self.scroll, self.scroll_x);
-        self.scroll += limit(y, self.view.y + 12., self.view.bottom() - 12.);
+        self.scroll += vertical(y, self.view);
         self.scroll_x += limit(x, self.view.x + 8., self.view.right() - 8.);
         self.clamp_scroll();
         if last != (self.scroll, self.scroll_x) {
@@ -788,6 +828,17 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
+        if self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_mut()
+        {
+            self.mouse = (x, y);
+            if self.drag.as_deref() == Some("plain-select") && view.select_source(x, y, true)
+                || view.hover(Some((x, y)))
+            {
+                cx.notify();
+            }
+            return;
+        }
         let top = self.mouse.1 < 41.;
         let crossing = self.side.open
             && (0.0..self.side.width).contains(&self.mouse.0)
@@ -852,6 +903,17 @@ impl Editor {
     }
     pub(super) fn mouse_up(&mut self, e: &MouseUpEvent, w: &mut Window, cx: &mut Context<Self>) {
         let drag = self.drag.take();
+        // GPUI still delivers the release when the last move missed the window.
+        if drag.as_deref() == Some("plain-select")
+            && self.overlay.dialog.is_none()
+            && let Some(view) = self.plain_compare.as_mut()
+        {
+            let (x, y) = (e.position.x.into(), e.position.y.into());
+            view.select_source(x, y, true);
+            view.hover(Some((x, y)));
+            cx.notify();
+            return;
+        }
         if let Some(id) = drag.as_deref().filter(|id| id.starts_with("side:")) {
             let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
             if !cx.has_active_drag()
@@ -905,7 +967,11 @@ impl Editor {
         let delta = e.delta.pixel_delta(px(26.));
         let dy = f32::from(delta.y);
         let (x, y) = (f32::from(e.position.x), f32::from(e.position.y));
-        if self.overlay.popup.is_some() {
+        if self.overlay.dialog.is_none()
+            && let Some(compare) = self.plain_compare.as_mut()
+        {
+            compare.wheel(x, y, f32::from(delta.x), dy);
+        } else if self.overlay.popup.is_some() {
             self.popup_target(x, y, "", true);
             let pop = self.overlay.popup.as_mut().unwrap();
             pop.open_after = None;
@@ -959,6 +1025,7 @@ impl Editor {
     ) {
         if self.settings
             || self.overlay.dialog.is_some()
+            || self.plain_compare.is_some()
             || self.drop_external_in_tree(paths, w, cx)
         {
             return;
