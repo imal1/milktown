@@ -104,15 +104,23 @@ pub(super) fn run(h: &mut Harness, home: &Path) -> anyhow::Result<()> {
     )?;
     h.act("theme:Coast");
     h.act("zoom-out");
-    let start = Instant::now();
+    // The first custom theme also starts WebKit on a fresh runner. Use the
+    // layout tests' CSS deadline and continue as soon as the styles apply.
+    let deadline = Instant::now() + Duration::from_secs(10);
     while !h.apply(|ed, _, _| {
         ed.theme.inline == 0xffe3a0
             && ed.theme.body == "Georgia"
             && ed.theme.inline_face == "Courier"
     }) {
         assert!(
-            start.elapsed() < Duration::from_secs(4),
-            "waiting for Coast CSS"
+            Instant::now() < deadline,
+            "waiting for Coast CSS, got {:?}",
+            h.apply(|ed, _, _| (
+                ed.theme.body.clone(),
+                ed.theme.inline_face.clone(),
+                ed.theme.inline,
+                ed.visible_notice().map(str::to_owned),
+            ))
         );
         h.apply(|ed, w, cx| ed.tick(w, cx));
         mac::call("pump", json!({"seconds":0.01}));
