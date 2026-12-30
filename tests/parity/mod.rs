@@ -8,6 +8,7 @@ mod files;
 pub(crate) mod files_picker;
 pub(crate) mod layout;
 mod lookup;
+mod media;
 mod navigation;
 mod settings;
 mod transfer;
@@ -21,6 +22,7 @@ pub(super) fn run(h: &mut Harness, home: &std::path::Path) -> anyhow::Result<()>
         app.new(|cx| Editor::new(Start::Blank, w, cx))
     })?;
     h.draw();
+    media::exercise(h, home)?;
     ui::exercise(h, home)?;
     layout::exercise(h, home)?;
     updates::exercise(h, home)?;
