@@ -54,6 +54,18 @@ run_suites() {
     "$debug/examples/scaling" "$BB_THREAD_STORAGE/scaling.json"
 }
 
+export_lcov() {
+    local tool="$1" profile="$2" dest="$3"
+    shift 3
+    (( $# > 0 ))
+    : >"$dest"
+    local binary
+    for binary in "$@"; do
+        [[ -x "$binary" ]]
+        "$tool" export -format=lcov -instr-profile="$profile" "$binary" >>"$dest"
+    done
+}
+
 # rustc and Apple Clang may ship incompatible LLVM profile runtimes.
 # Instrument one at a time and merge by source line, never by binary format.
 (
@@ -73,21 +85,24 @@ for row in map(json.loads, open(sys.argv[1])):
     if row.get("executable") and row["profile"]["test"]:
         print(row["executable"])
 PY
+    # Export each executed binary separately: passing multiple -object flags to
+    # one llvm-cov export call drops positive counts for later objects.
     objects=()
-    while IFS= read -r binary; do objects+=(-object "$binary"); done <"$scratch/tests"
+    while IFS= read -r binary; do objects+=("$binary"); done <"$scratch/tests"
+    for example in catalog lifecycle offline capture bench scaling; do
+        objects+=("$debug/examples/$example")
+    done
     "$llvm/llvm-profdata" merge -sparse "$BB_THREAD_STORAGE"/raw/*.profraw -o "$scratch/rust.profdata"
     "$llvm/llvm-cov" export -format=lcov -instr-profile="$scratch/rust.profdata" \
         "$debug/milktown" >"$out/rust.lcov"
-    "$llvm/llvm-cov" export -format=lcov -instr-profile="$scratch/rust.profdata" \
-        "${objects[@]}" >"$out/tests.lcov"
+    export_lcov "$llvm/llvm-cov" "$scratch/rust.profdata" "$out/tests.lcov" "${objects[@]}"
 )
 (
     export MILKTOWN_NATIVE_COVERAGE=1 MILKTOWN_WEB_COVERAGE="$web"
     run_suites native
     xcrun llvm-profdata merge -sparse "$BB_THREAD_STORAGE"/raw/*.profraw -o "$scratch/native.profdata"
-    xcrun llvm-cov export -format=lcov -instr-profile="$scratch/native.profdata" \
-        "$debug/milktown" -object "$BB_THREAD_STORAGE/test_ipic" \
-        -object "$BB_THREAD_STORAGE/test_contacts" >"$out/native.lcov"
+    export_lcov "$(xcrun --find llvm-cov)" "$scratch/native.profdata" "$out/native.lcov" \
+        "$debug/milktown" "$BB_THREAD_STORAGE/test_ipic" "$BB_THREAD_STORAGE/test_contacts"
 )
 node "$web/web.cjs" report "$web" >"$out/web.lcov"
 python3 tools/identity.py check

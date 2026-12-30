@@ -126,6 +126,26 @@ class CoverageGate(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('49/50', result.stdout)
 
+    def test_concatenated_object_exports_preserve_positive_hits_in_either_order(self):
+        self.sample('rust.lcov', 'src/editor/plain_compare.rs', [1, 0, 0])
+        self.sample('native.lcov', 'native/mac.m', [0, 1])
+        self.sample('web.lcov', 'assets/offscreen.js', [1])
+        rust = self.root / 'src/editor/plain_compare.rs'
+        rust.write_text('line\n' * 4)
+        native = self.root / 'native/mac.m'
+        (self.reports / 'tests.lcov').write_text(
+            f'SF:{rust}\nDA:2,0\nDA:3,3\nend_of_record\n'
+            f'SF:{rust}\nDA:2,2\nDA:3,0\nDA:4,5\nend_of_record\n'
+        )
+        (self.reports / 'native.lcov').write_text(
+            f'SF:{native}\nDA:1,0\nDA:2,1\nend_of_record\n'
+            f'SF:{native}\nDA:1,4\nDA:2,0\nend_of_record\n'
+        )
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('product: 6/6', result.stdout)
+        self.assertIn('plain_compare: 3/3', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()
