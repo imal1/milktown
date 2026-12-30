@@ -21,7 +21,7 @@ static NSWindow *findWindow(NSString *title) {
 }
 
 static BOOL containsText(NSWindow *window, NSString *expected) {
-    id<NSTextInputClient> client = (id)window.firstResponder;
+    NSResponder<NSTextInputClient> *client = (id)window.firstResponder;
     if (![client respondsToSelector:@selector(attributedSubstringForProposedRange:actualRange:)]) return NO;
     NSRange actual = NSMakeRange(0,4096);
     NSAttributedString *contents = [client attributedSubstringForProposedRange:actual actualRange:&actual];

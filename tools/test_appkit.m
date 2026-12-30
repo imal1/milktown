@@ -114,7 +114,7 @@ static BOOL paused;
 }
 + (NSString *)dictionaryText { return definition ?: @""; }
 + (BOOL)lookupSelection:(NSWindow *)window {
-    id<NSTextInputClient> input = (id)window.firstResponder;
+    NSResponder<NSTextInputClient> *input = (id)window.firstResponder;
     NSResponder *service = [window.firstResponder validRequestorForSendType:NSPasteboardTypeString returnType:nil];
     if (!service || ![input respondsToSelector:@selector(firstRectForCharacterRange:actualRange:)]) return NO;
     NSRange actual = input.selectedRange;
